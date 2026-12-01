@@ -1,0 +1,146 @@
+
+# # ==================================================
+# # 8. DEVICE TOKEN
+# # ==================================================
+
+# class DeviceToken(models.Model):
+
+#     class DeviceType(models.TextChoices):
+#         ANDROID = "ANDROID", "Android"
+#         IOS = "IOS", "iOS"
+
+#     invigilator = models.ForeignKey(
+#         Invigilator,
+#         on_delete=models.CASCADE,
+#         related_name="devices"
+#     )
+
+#     device_token = models.TextField(unique=True)
+
+#     device_type = models.CharField(
+#         max_length=10,
+#         choices=DeviceType.choices
+#     )
+
+#     is_active = models.BooleanField(default=True)
+
+#     created_at = models.DateTimeField(auto_now_add=True)
+
+#     last_used_at = models.DateTimeField(
+#         null=True,
+#         blank=True
+#     )
+
+#     def __str__(self):
+#         return f"{self.invigilator.name} - {self.device_type}"
+
+
+# # ==================================================
+# # 9. PUSH NOTIFICATION
+# # ==================================================
+
+# class PushNotification(models.Model):
+
+#     class PushStatus(models.TextChoices):
+#         PENDING = "PENDING", "Pending"
+#         SENT = "SENT", "Sent"
+#         FAILED = "FAILED", "Failed"
+
+#     slot = models.ForeignKey(
+#         ExamSlot,
+#         on_delete=models.CASCADE,
+#         related_name="push_notifications"
+#     )
+
+#     sent_by = models.ForeignKey(
+#         settings.AUTH_USER_MODEL,
+#         on_delete=models.SET_NULL,
+#         null=True,
+#         blank=True,
+#         related_name="exam_push_notifications"
+#     )
+
+#     status = models.CharField(
+#         max_length=20,
+#         choices=PushStatus.choices,
+#         default=PushStatus.PENDING
+#     )
+
+#     sent_at = models.DateTimeField(
+#         null=True,
+#         blank=True
+#     )
+
+#     created_at = models.DateTimeField(auto_now_add=True)
+
+#     def __str__(self):
+#         return f"Push notification - {self.slot}"
+
+
+# # ==================================================
+# # 10. PUSH NOTIFICATION DELIVERY
+# # ==================================================
+
+# class PushNotificationDelivery(models.Model):
+
+#     class DeliveryStatus(models.TextChoices):
+#         PENDING = "PENDING", "Pending"
+#         SENT = "SENT", "Sent"
+#         FAILED = "FAILED", "Failed"
+
+#     notification = models.ForeignKey(
+#         PushNotification,
+#         on_delete=models.CASCADE,
+#         related_name="deliveries"
+#     )
+
+#     assignment = models.ForeignKey(
+#         InvigilatorAssignment,
+#         on_delete=models.PROTECT,
+#         related_name="notification_deliveries"
+#     )
+
+#     status = models.CharField(
+#         max_length=20,
+#         choices=DeliveryStatus.choices,
+#         default=DeliveryStatus.PENDING
+#     )
+
+#     sent_at = models.DateTimeField(
+#         null=True,
+#         blank=True
+#     )
+
+#     opened_at = models.DateTimeField(
+#         null=True,
+#         blank=True
+#     )
+
+#     error_message = models.TextField(
+#         null=True,
+#         blank=True
+#     )
+
+#     class Meta:
+#         constraints = [
+#             models.UniqueConstraint(
+#                 fields=["notification", "assignment"],
+#                 name="unique_notification_assignment"
+#             )
+#         ]
+
+#     def clean(self):
+#         if (
+#             self.notification_id
+#             and self.assignment_id
+#             and self.notification.slot_id != self.assignment.slot_id
+#         ):
+#             raise ValidationError(
+#                 "Notification slot must match assignment slot."
+#             )
+
+#     def __str__(self):
+#         return (
+#             f"{self.notification_id} - "
+#             f"{self.assignment.invigilator.name}"
+#         )
