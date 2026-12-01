@@ -19,17 +19,59 @@ class Exam(models.Model):
     def __str__(self):
         return self.exam_name
 
-# venue
-class Venue(models.Model):
-    name = models.CharField(max_length=200)
-    region = models.CharField(max_length=100)
-    state = models.CharField(max_length=100)
-    city = models.CharField(max_length=100)
-    address = models.TextField(blank=True, null=True)
-    is_active = models.BooleanField(default=True)
+# locations
+class Region(models.Model):
+    code = models.CharField(max_length=20, unique=True)
+    name = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.code} - {self.name}"
+
+
+class State(models.Model):
+    name = models.CharField(max_length=100)
+    region = models.ForeignKey(Region, on_delete=models.PROTECT, related_name="states")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["name", "region"], name="unique_state_per_region")
+        ]
 
     def __str__(self):
         return self.name
+
+class City(models.Model):
+    name = models.CharField(max_length=100)
+    state = models.ForeignKey(State, on_delete=models.PROTECT, related_name="cities")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["name", "state"], name="unique_city_per_state")
+        ]
+
+    def __str__(self):
+        return self.name
+
+# venue
+class Venue(models.Model):
+    centre_code = models.CharField(max_length=50, unique=True, null=True, blank=True)
+    name = models.CharField(max_length=200)
+    region = models.ForeignKey(Region, on_delete=models.PROTECT, related_name="venues")
+    state = models.ForeignKey(State, on_delete=models.PROTECT, related_name="venues")
+    city = models.ForeignKey(City, on_delete=models.PROTECT, related_name="venues")
+    address = models.TextField(blank=True, null=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.centre_code} - {self.name}"
 
 # invigilator
 class Invigilator(models.Model):
@@ -52,6 +94,8 @@ class ExamSlot(models.Model):
     slot_name = models.CharField( max_length=30, choices=SlotChoices.choices)
     start_time = models.TimeField()
     end_time = models.TimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         constraints = [

@@ -4,6 +4,7 @@ from .views import *
 
 router = DefaultRouter()
 router.register('exams', ExamViewSet, basename='exam')
+router.register('venues', VenueViewSet, basename='venue')
 
 urlpatterns = [
     path('', include(router.urls)),

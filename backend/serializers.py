@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Exam
+from .models import *
 
 class ExamSerializer(serializers.ModelSerializer):
 
@@ -23,3 +23,8 @@ class ExamSerializer(serializers.ModelSerializer):
             )
 
         return data
+
+class VenueSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Venue
+        fields = '__all__'
