@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Push Candidates{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/pages/push_candidate.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+
+    <div class="page-heading">
+        <div>
+            <h2>Push Candidates</h2>
+            <p>Review candidates before releasing them to assigned invigilators.</p>
+        </div>
+    </div>
+
+    <!-- Exam and Slot Selection -->
+    <div class="push-card">
+
+        <div class="section-heading">
+            <div class="section-icon">
+                <i class="bi bi-send"></i>
+            </div>
+            <div>
+                <h5>Candidate Release</h5>
+                <p>Select an exam and slot to view allocated candidates.</p>
+            </div>
+        </div>
+
+        <div class="form-grid">
+
+            <div class="form-group">
+                <label for="examSelect">Exam <span>*</span></label>
+                <select id="examSelect" class="form-select">
+                    <option value="">Loading exams...</option>
+                </select>
+                <small id="examError" class="field-error"></small>
+            </div>
+
+            <div class="form-group">
+                <label for="slotSelect">Exam Slot <span>*</span></label>
+                <select id="slotSelect" class="form-select" disabled>
+                    <option value="">Select an exam first</option>
+                </select>
+                <small id="slotError" class="field-error"></small>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Candidate Preview -->
+    <div id="candidateSection" class="candidate-section" style="display:none;">
+
+        <div class="candidate-header">
+            <div>
+                <h5>Candidate Details</h5>
+                <p>Review the candidates allocated to this exam and slot.</p>
+            </div>
+
+            <div class="candidate-count">
+                <span id="candidateCount">0</span>
+                <small>Total Candidates</small>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="candidate-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Register Number</th>
+                        <th>Candidate Name</th>
+                        <th>Post</th>
+                        <th>Venue</th>
+                    </tr>
+                </thead>
+
+                <tbody id="candidateTableBody">
+                    <tr>
+                        <td colspan="5" class="empty-row">
+                            No candidates found.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="push-actions">
+            <button type="button" id="pushButton" class="push-btn" disabled>
+                <i class="bi bi-send"></i>
+                <span>Push Candidates</span>
+            </button>
+        </div>
+
+    </div>
+
+    <!-- Release Result -->
+    <div id="resultSection" class="result-section" style="display:none;">
+
+        <div class="result-heading">
+            <div>
+                <h5>Release Summary</h5>
+                <p id="resultMessage"></p>
+            </div>
+
+            <span class="success-label">
+                <i class="bi bi-check-circle"></i>
+                Released
+            </span>
+        </div>
+
+        <div class="summary-grid">
+
+            <div class="summary-card">
+                <span>Total Candidates</span>
+                <h3 id="totalCandidates">0</h3>
+            </div>
+
+            <div class="summary-card">
+                <span>Release Status</span>
+                <h3 id="releaseStatus">-</h3>
+            </div>
+
+        </div>
+
+        <div class="release-info">
+            <div>
+                <span>Exam</span>
+                <strong id="releasedExam">-</strong>
+            </div>
+
+            <div>
+                <span>Exam Slot</span>
+                <strong id="releasedSlot">-</strong>
+            </div>
+
+            <div>
+                <span>Released At</span>
+                <strong id="releasedAt">-</strong>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="pageMessage" class="page-message" style="display:none;"></div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/push_candidate.js' %}"></script>
+{% endblock %}

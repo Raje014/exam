@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Attendance Records{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/pages/attendence.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+
+    <div class="page-heading">
+        <div>
+            <h2>Attendance Records</h2>
+            <p>View and monitor attendance records synchronized from invigilators.</p>
+        </div>
+
+        <button class="refresh-btn" id="refreshButton">
+            <i class="bi bi-arrow-clockwise"></i>
+            Refresh
+        </button>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="attendance-stats">
+
+        <div class="stat-card">
+            <div class="stat-icon blue">
+                <i class="bi bi-people"></i>
+            </div>
+            <div>
+                <span>Total Records</span>
+                <h3 id="totalRecords">0</h3>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon green">
+                <i class="bi bi-person-check"></i>
+            </div>
+            <div>
+                <span>Present</span>
+                <h3 id="presentCount">0</h3>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon red">
+                <i class="bi bi-person-x"></i>
+            </div>
+            <div>
+                <span>Absent</span>
+                <h3 id="absentCount">0</h3>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon green">
+                <i class="bi bi-check-circle"></i>
+            </div>
+            <div>
+                <span>Matched</span>
+                <h3 id="matchedCount">0</h3>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon orange">
+                <i class="bi bi-exclamation-circle"></i>
+            </div>
+            <div>
+                <span>Mismatched</span>
+                <h3 id="mismatchedCount">0</h3>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Filters -->
+    <div class="attendance-card">
+
+        <div class="filter-heading">
+            <div>
+                <h5>Attendance Details</h5>
+                <p>Filter and view synchronized attendance records.</p>
+            </div>
+        </div>
+
+        <div class="filter-grid">
+
+            <div class="filter-item">
+                <label>Exam</label>
+                <select id="examFilter" class="form-select">
+                    <option value="">All Exams</option>
+                </select>
+            </div>
+
+            <div class="filter-item">
+                <label>Exam Slot</label>
+                <select id="slotFilter" class="form-select" disabled>
+                    <option value="">All Slots</option>
+                </select>
+            </div>
+
+            <div class="filter-item">
+                <label>Venue</label>
+                <select id="venueFilter" class="form-select">
+                    <option value="">All Venues</option>
+                </select>
+            </div>
+
+            <div class="filter-item">
+                <label>Attendance</label>
+                <select id="attendanceFilter" class="form-select">
+                    <option value="">All Statuses</option>
+                    <option value="PRESENT">Present</option>
+                    <option value="ABSENT">Absent</option>
+                </select>
+            </div>
+
+            <div class="filter-item">
+                <label>Face Match</label>
+                <select id="matchFilter" class="form-select">
+                    <option value="">All Results</option>
+                    <option value="MATCHED">Matched</option>
+                    <option value="MISMATCH">Mismatched</option>
+                </select>
+            </div>
+
+            <div class="filter-actions">
+                <button type="button" id="applyFilters" class="apply-btn">
+                    <i class="bi bi-funnel"></i> Apply
+                </button>
+
+                <button type="button" id="resetFilters" class="reset-btn">
+                    Reset
+                </button>
+            </div>
+
+        </div>
+
+        <!-- Search -->
+        <div class="table-toolbar">
+            <div class="search-box">
+                <i class="bi bi-search"></i>
+                <input
+                    type="text"
+                    id="tableSearch"
+                    placeholder="Search register number, candidate or invigilator..."
+                >
+            </div>
+
+            <span id="recordCount" class="record-count">0 records</span>
+        </div>
+
+        <!-- Table -->
+        <div class="table-responsive">
+            <table class="table attendance-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Register Number</th>
+                        <th>Candidate</th>
+                        <th>Exam</th>
+                        <th>Slot</th>
+                        <th>Venue</th>
+                        <th>Invigilator</th>
+                        <th>Attendance</th>
+                        <th>Face Match</th>
+                        <th>Verified At</th>
+                        <th>Synced At</th>
+                        <th>Device ID</th>
+                    </tr>
+                </thead>
+
+                <tbody id="attendanceTableBody">
+                    <tr>
+                        <td colspan="11" class="empty-state">
+                            Loading attendance records...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div id="attendanceMessage" class="attendance-message" style="display:none;"></div>
+
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/attendence.js' %}"></script>
+{% endblock %}

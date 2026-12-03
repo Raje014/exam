@@ -1,0 +1,245 @@
+
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Overview | Exam Portal{% endblock %}
+{% block breadcrumb %}Overview{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/pages/dashboard.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<!-- PAGE HEADING -->
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Dashboard Overview</h4>
+        <p class="text-muted small mb-0">Welcome back, {{ request.user.username }}. Here's your examination management overview.</p>
+    </div>
+    <div class="dashboard-date">
+        <i class="bi bi-calendar3 me-2"></i>{{ today|date:"d M Y" }}
+    </div>
+</div>
+
+<!-- PRIMARY STATISTICS -->
+<div class="row g-3 mb-3">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card dashboard-card h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="stat-title">Examinations</span>
+                    <div class="stat-icon blue"><i class="bi bi-journal-text"></i></div>
+                </div>
+                <h3 class="fw-bold mt-3 mb-1">{{ total_exams }}</h3>
+                <p class="text-muted small mb-0">Total examinations created</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card dashboard-card h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="stat-title">Venues</span>
+                    <div class="stat-icon purple"><i class="bi bi-building"></i></div>
+                </div>
+                <h3 class="fw-bold mt-3 mb-1">{{ total_venues }}</h3>
+                <p class="text-muted small mb-0">Registered examination venues</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card dashboard-card h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="stat-title">Invigilators</span>
+                    <div class="stat-icon green"><i class="bi bi-people"></i></div>
+                </div>
+                <h3 class="fw-bold mt-3 mb-1">{{ total_invigilators }}</h3>
+                <p class="text-muted small mb-0">Registered invigilators</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card dashboard-card h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="stat-title">Candidates</span>
+                    <div class="stat-icon orange"><i class="bi bi-person-vcard"></i></div>
+                </div>
+                <h3 class="fw-bold mt-3 mb-1">{{ total_candidates }}</h3>
+                <p class="text-muted small mb-0">Total registered candidates</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- SECONDARY STATISTICS -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+        <div class="card secondary-card h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon blue"><i class="bi bi-calendar-event"></i></div>
+                <div>
+                    <p class="text-muted small mb-1">Exam Slots</p>
+                    <h5 class="fw-bold mb-0">{{ total_slots }}</h5>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="card secondary-card h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon green"><i class="bi bi-person-check"></i></div>
+                <div>
+                    <p class="text-muted small mb-1">Active Assignments</p>
+                    <h5 class="fw-bold mb-0">{{ active_assignments }}</h5>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="card secondary-card h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon purple"><i class="bi bi-geo-alt"></i></div>
+                <div>
+                    <p class="text-muted small mb-1">Locations</p>
+                    <h5 class="fw-bold mb-0">{{ total_locations }}</h5>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- QUICK ACTIONS -->
+<div class="mb-3">
+    <h5 class="fw-bold mb-1">Quick Actions</h5>
+    <p class="text-muted small mb-3">Access frequently used operations</p>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <a href="/exams/" class="card quick-card h-100 text-decoration-none">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon blue"><i class="bi bi-plus-circle"></i></div>
+                <div class="flex-grow-1">
+                    <h6 class="fw-semibold mb-1">Create Exam</h6>
+                    <p class="text-muted small mb-0">Add a new examination</p>
+                </div>
+                <i class="bi bi-arrow-up-right text-muted"></i>
+            </div>
+        </a>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <a href="/invigilators/" class="card quick-card h-100 text-decoration-none">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon purple"><i class="bi bi-person-plus"></i></div>
+                <div class="flex-grow-1">
+                    <h6 class="fw-semibold mb-1">Add Invigilator</h6>
+                    <p class="text-muted small mb-0">Register new invigilators</p>
+                </div>
+                <i class="bi bi-arrow-up-right text-muted"></i>
+            </div>
+        </a>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <a href="/candidates/" class="card quick-card h-100 text-decoration-none">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon green"><i class="bi bi-person-vcard"></i></div>
+                <div class="flex-grow-1">
+                    <h6 class="fw-semibold mb-1">Add Candidate</h6>
+                    <p class="text-muted small mb-0">Register candidates</p>
+                </div>
+                <i class="bi bi-arrow-up-right text-muted"></i>
+            </div>
+        </a>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <a href="/assignments/" class="card quick-card h-100 text-decoration-none">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon orange"><i class="bi bi-diagram-3"></i></div>
+                <div class="flex-grow-1">
+                    <h6 class="fw-semibold mb-1">Assign Invigilator</h6>
+                    <p class="text-muted small mb-0">Map venue and slot</p>
+                </div>
+                <i class="bi bi-arrow-up-right text-muted"></i>
+            </div>
+        </a>
+    </div>
+</div>
+
+<!-- RECENT DATA -->
+<div class="row g-3">
+    <div class="col-12 col-xl-7">
+        <div class="card dashboard-card h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h6 class="fw-bold mb-1">Recent Candidates</h6>
+                        <p class="text-muted small mb-0">Recently registered candidates</p>
+                    </div>
+                    <a href="/candidates/" class="small text-primary text-decoration-none">View All <i class="bi bi-arrow-right"></i></a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table dashboard-table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Candidate</th>
+                                <th>Register No.</th>
+                                <th>Exam</th>
+                                <th>Venue</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for candidate in recent_candidates %}
+                            <tr>
+                                <td class="fw-semibold">{{ candidate.name }}</td>
+                                <td>{{ candidate.register_number }}</td>
+                                <td>{{ candidate.exam.exam_code }}</td>
+                                <td>{{ candidate.venue.venue_name }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-4">No candidates registered yet.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-xl-5">
+        <div class="card dashboard-card h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h6 class="fw-bold mb-1">Recent Assignments</h6>
+                        <p class="text-muted small mb-0">Latest invigilator mappings</p>
+                    </div>
+                    <a href="/assignments/" class="small text-primary text-decoration-none">View All <i class="bi bi-arrow-right"></i></a>
+                </div>
+                <div class="assignment-list">
+                    {% for assignment in recent_assignments %}
+                    <div class="d-flex align-items-center gap-3 py-3 border-bottom">
+                        <div class="stat-icon blue"><i class="bi bi-person-check"></i></div>
+                        <div class="flex-grow-1">
+                            <h6 class="small fw-semibold mb-1">{{ assignment.invigilator.name }}</h6>
+                            <p class="text-muted small mb-1">{{ assignment.venue.venue_name }}</p>
+                            <span class="text-muted small">{{ assignment.slot.exam.exam_code }} · {{ assignment.slot.slot_name }}</span>
+                        </div>
+                        <span class="badge rounded-pill {% if assignment.is_active %}text-bg-success{% else %}text-bg-secondary{% endif %}">
+                            {% if assignment.is_active %}Active{% else %}Inactive{% endif %}
+                        </span>
+                    </div>
+                    {% empty %}
+                    <div class="text-center text-muted py-4">No assignments created yet.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

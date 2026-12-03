@@ -1,0 +1,137 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #f1f4f9;
+}
+
+.login-container {
+    width: 100%;
+    max-width: 400px;
+    padding: 35px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 5px 25px rgba(0, 0, 0, 0.08);
+}
+
+.login-container h2 {
+    text-align: center;
+    font-size: 26px;
+    color: #1e293b;
+    margin-bottom: 8px;
+}
+
+.subtitle {
+    text-align: center;
+    color: #64748b;
+    font-size: 14px;
+    margin-bottom: 30px;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+label {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 8px;
+}
+
+input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    outline: none;
+    font-size: 14px;
+}
+
+input:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+}
+
+.password-box {
+    display: flex;
+    align-items: center;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+}
+
+.password-box input {
+    border: none;
+}
+
+.password-box input:focus {
+    box-shadow: none;
+}
+
+.password-box button {
+    border: none;
+    background: none;
+    color: #2563eb;
+    padding: 10px;
+    cursor: pointer;
+}
+
+.captcha-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+#captcha {
+    flex: 1;
+    padding: 12px;
+    text-align: center;
+    background: #e8eefc;
+    color: #1e40af;
+    font-size: 20px;
+    font-weight: bold;
+    letter-spacing: 6px;
+    border-radius: 6px;
+    user-select: none;
+}
+
+#refreshCaptcha {
+    width: 45px;
+    border: none;
+    border-radius: 6px;
+    background: #e2e8f0;
+    font-size: 22px;
+    cursor: pointer;
+}
+
+.error-message {
+    color: #dc2626;
+    font-size: 13px;
+    margin-bottom: 12px;
+}
+
+.login-btn {
+    width: 100%;
+    padding: 13px;
+    border: none;
+    border-radius: 6px;
+    background: #2563eb;
+    color: white;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.login-btn:hover {
+    background: #1d4ed8;
+}

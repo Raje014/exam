@@ -1,0 +1,57 @@
+
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exam Portal | Login</title>
+    <link rel="stylesheet" href="{% static 'css/pages/login.css' %}">
+</head>
+<body>
+
+    <div class="login-container">
+        <h2>Sign In</h2>
+        <p class="subtitle">Login to your account</p>
+
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input type="text" id="username"
+                       placeholder="Enter username" required>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <div class="password-box">
+                    <input type="password" id="password"
+                           placeholder="Enter password" required>
+                    <button type="button" id="togglePassword">Show</button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Security Verification</label>
+
+                <div class="captcha-row">
+                    <div id="captcha"></div>
+                    <button type="button" id="refreshCaptcha">↻</button>
+                </div>
+
+                <input type="text"
+                       id="captchaInput"
+                       placeholder="Enter CAPTCHA"
+                       autocomplete="off"
+                       spellcheck="false"
+                       required>
+            </div>
+
+            <p id="error" class="error-message"></p>
+
+            <button type="submit" class="login-btn">Sign In</button>
+        </form>
+    </div>
+
+    <script src="{% static 'js/login.js' %}"></script>
+</body>
+</html>
