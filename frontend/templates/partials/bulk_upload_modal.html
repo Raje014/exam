@@ -1,0 +1,69 @@
+<!-- Shared bulk upload modal. Include with: bulk_title, bulk_subtitle. Wired up by static/js/bulk_upload.js -->
+<div class="modal fade" id="bulkUploadModal" tabindex="-1" aria-labelledby="bulkUploadTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content crud-modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="bulkUploadTitle">{{ bulk_title }}</h5>
+                    <p class="text-muted small mb-0">{{ bulk_subtitle }}</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <div class="bulk-step">
+                    <div class="bulk-step-number">1</div>
+                    <div class="bulk-step-body">
+                        <strong>Download and fill in the template</strong>
+                        <p>Columns: <span id="bulkColumns"></span></p>
+                        <button type="button" class="btn btn-outline-primary btn-sm" id="downloadBulkTemplate">
+                            <i class="bi bi-download"></i> Download Template
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bulk-step">
+                    <div class="bulk-step-number">2</div>
+                    <div class="bulk-step-body">
+                        <strong>Upload the file</strong>
+                        <p>Every row is checked before anything is saved. Only valid rows are uploaded.</p>
+                        <label class="bulk-dropzone" for="bulkFile" id="bulkDropzone">
+                            <i class="bi bi-file-earmark-spreadsheet"></i>
+                            <span id="bulkFileName">Click to choose or drop an Excel file (.xlsx, .xls)</span>
+                        </label>
+                        <input type="file" id="bulkFile" accept=".xlsx,.xls" hidden>
+                        <small id="bulkFileError" class="crud-field-error"></small>
+                    </div>
+                </div>
+
+                <div id="bulkPreview" hidden>
+                    <div class="bulk-preview-stats">
+                        <div><span>Rows</span><strong id="bulkRowCount">0</strong></div>
+                        <div class="ok"><span>Ready</span><strong id="bulkValidCount">0</strong></div>
+                        <div class="bad"><span>With errors</span><strong id="bulkInvalidCount">0</strong></div>
+                    </div>
+                    <div id="bulkErrorList" class="bulk-error-list"></div>
+                </div>
+
+                <div id="bulkProgress" class="bulk-progress" hidden>
+                    <div class="d-flex justify-content-between mb-2">
+                        <small>Uploading…</small>
+                        <small id="bulkProgressText">0%</small>
+                    </div>
+                    <div class="progress">
+                        <div id="bulkProgressBar" class="progress-bar" role="progressbar" style="width:0%"></div>
+                    </div>
+                </div>
+
+                <div id="bulkResult" class="bulk-result" hidden></div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal" id="bulkCancelBtn">Close</button>
+                <button type="button" class="btn btn-primary" id="bulkUploadBtn" disabled>
+                    <i class="bi bi-upload"></i> Upload
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

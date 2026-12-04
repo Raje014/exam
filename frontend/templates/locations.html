@@ -1,161 +1,225 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Locations | Exam Portal{% endblock %}
+{% block title %}Location Management{% endblock %}
 {% block breadcrumb %}Locations{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/pages/locations.css' %}">
+<link rel="stylesheet" href="{% static 'css/pages/crud.css' %}?v=20261204x">
+<link rel="stylesheet" href="{% static 'css/pages/locations.css' %}?v=20261204x">
 {% endblock %}
 
 {% block content %}
-<div class="location-page">
+<div class="page-container">
 
-    <div class="page-heading">
+    <!-- Page heading -->
+    <div class="crud-page-heading">
         <div>
             <h2>Location Management</h2>
-            <p>Manage districts and cities across Tamil Nadu.</p>
-        </div>
-        <div class="state-indicator">
-            <i class="bi bi-geo-alt-fill"></i>
-            <span>Tamil Nadu</span>
-        </div>
-    </div>
-
-    <div class="location-stats">
-        <div class="location-stat-card">
-            <div class="stat-icon"><i class="bi bi-map"></i></div>
-            <div>
-                <span>Total Districts</span>
-                <h3 id="totalDistricts">0</h3>
-            </div>
+            <p>Manage districts and cities used for exam venues.</p>
         </div>
 
-        <div class="location-stat-card">
-            <div class="stat-icon"><i class="bi bi-buildings"></i></div>
-            <div>
-                <span>Total Cities</span>
-                <h3 id="totalCities">0</h3>
-            </div>
+        <div class="crud-header-actions">
+            <span class="location-state-pill" id="stateName">
+                <i class="bi bi-geo-alt-fill"></i> <span>Tamil Nadu</span>
+            </span>
         </div>
     </div>
 
-    <div class="location-card">
+    <!-- Statistics -->
+    <div class="crud-stats">
+        <div class="crud-stat-card">
+            <div class="stat-icon blue"><i class="bi bi-map"></i></div>
+            <div><span>Districts</span><h3 id="statDistricts">0</h3></div>
+        </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon green"><i class="bi bi-buildings"></i></div>
+            <div><span>Cities</span><h3 id="statCities">0</h3></div>
+        </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon purple"><i class="bi bi-building"></i></div>
+            <div><span>Venues</span><h3 id="statVenues">0</h3></div>
+        </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon orange"><i class="bi bi-exclamation-diamond"></i></div>
+            <div><span>Districts Without Cities</span><h3 id="statEmptyDistricts">0</h3></div>
+        </div>
+    </div>
 
-        <div class="location-tabs">
-            <button class="location-tab active" data-tab="districts">
-                <i class="bi bi-map"></i>
-                Districts
-                <span id="districtTabCount">0</span>
-            </button>
+    <!-- Location list -->
+    <div class="crud-card">
 
-            <button class="location-tab" data-tab="cities">
-                <i class="bi bi-buildings"></i>
-                Cities
-                <span id="cityTabCount">0</span>
+        <!-- Tabs on the left, one add button on the right that follows the active tab -->
+        <div class="location-tab-bar">
+            <div class="location-tabs" role="tablist">
+                <button type="button" class="location-tab active" data-tab="districts" role="tab">
+                    <i class="bi bi-map"></i> Districts <span id="districtTabCount">0</span>
+                </button>
+                <button type="button" class="location-tab" data-tab="cities" role="tab">
+                    <i class="bi bi-buildings"></i> Cities <span id="cityTabCount">0</span>
+                </button>
+            </div>
+
+            <button type="button" class="btn btn-primary location-add-btn" id="addLocationBtn">
+                <i class="bi bi-plus-lg"></i> <span id="addLocationLabel">New District</span>
             </button>
         </div>
 
-        <div class="location-toolbar">
-            <div class="location-search">
+        <!-- Filters -->
+        <div class="crud-filters location-filters">
+            <!-- Districts tab -->
+            <div class="filter-group" data-tab-only="districts">
+                <label for="districtCityFilter">Cities</label>
+                <select id="districtCityFilter" class="form-select">
+                    <option value="">All Districts</option>
+                    <option value="with">Has cities</option>
+                    <option value="without">No cities yet</option>
+                </select>
+            </div>
+
+            <!-- Cities tab -->
+            <div class="filter-group" data-tab-only="cities" hidden>
+                <label for="cityDistrictFilter">District</label>
+                <select id="cityDistrictFilter" class="form-select">
+                    <option value="">All Districts</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="venueFilter">Venues</label>
+                <select id="venueFilter" class="form-select">
+                    <option value="">All</option>
+                    <option value="with">Has venues</option>
+                    <option value="without">No venues</option>
+                </select>
+            </div>
+
+            <div class="filter-actions">
+                <button type="button" class="btn btn-light" id="resetFilters">
+                    <i class="bi bi-arrow-counterclockwise"></i> Reset
+                </button>
+            </div>
+        </div>
+
+        <!-- Search -->
+        <div class="crud-search-row">
+            <div class="crud-search">
                 <i class="bi bi-search"></i>
-                <input type="text" id="locationSearch"
-                       placeholder="Search districts...">
+                <input type="text" id="locationSearch" placeholder="Search districts..." autocomplete="off">
             </div>
-
-            <select id="districtFilter" class="location-filter" hidden>
-                <option value="">All Districts</option>
-            </select>
-
-            <button class="btn-add-location" id="addLocationBtn">
-                <i class="bi bi-plus-lg"></i>
-                <span>Add District</span>
-            </button>
+            <span class="crud-search-count" id="searchCount">0 records</span>
         </div>
 
-        <div class="location-table-wrapper">
-            <table class="location-table">
+        <!-- Table -->
+        <div class="table-responsive crud-table-wrapper">
+            <table class="table crud-table location-table" id="locationTable">
                 <thead id="locationTableHead"></thead>
                 <tbody id="locationTableBody">
-                    <tr>
-                        <td colspan="3" class="table-message">
-                            Loading locations...
-                        </td>
-                    </tr>
+                    <tr><td colspan="5" class="crud-empty">Loading locations...</td></tr>
                 </tbody>
             </table>
         </div>
 
-        <div id="locationMessage" class="location-message"></div>
-
-    </div>
-</div>
-
-<!-- ADD / EDIT MODAL -->
-<div class="modal fade" id="locationModal" tabindex="-1"
-     aria-labelledby="locationModalTitle" aria-hidden="true">
-
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content location-modal">
-
-            <div class="modal-header">
-                <div>
-                    <h5 class="modal-title" id="locationModalTitle">
-                        Add District
-                    </h5>
-                    <p id="locationModalSubtitle">
-                        Enter the district details.
-                    </p>
-                </div>
-                <button type="button" class="btn-close"
-                        data-bs-dismiss="modal"></button>
+        <!-- Pagination -->
+        <div class="crud-pagination">
+            <div class="pagination-info">
+                Showing <strong id="paginationStart">0</strong> -
+                <strong id="paginationEnd">0</strong> of
+                <strong id="paginationTotal">0</strong> <span id="paginationNoun">districts</span>
             </div>
 
-            <form id="locationForm">
-                <div class="modal-body">
-
-                    <div class="mb-3">
-                        <label for="locationName" class="form-label">
-                            <span id="locationNameLabel">District Name</span>
-                            <span class="required-star">*</span>
-                        </label>
-                        <input type="text" id="locationName"
-                               class="form-control"
-                               placeholder="Enter district name"
-                               required maxlength="100">
-
-                        <div class="field-error" id="nameError"></div>
-                    </div>
-
-                    <div class="mb-3" id="districtSelectGroup" hidden>
-                        <label for="cityDistrict" class="form-label">
-                            District <span class="required-star">*</span>
-                        </label>
-                        <select id="cityDistrict" class="form-select" required>
-                            <option value="">Select District</option>
-                        </select>
-                        <div class="field-error" id="districtError"></div>
-                    </div>
-
-                </div>
-
-                <div class="modal-footer">
-                    <button type="button" class="btn-cancel"
-                            data-bs-dismiss="modal">Cancel</button>
-
-                    <button type="submit" class="btn-save"
-                            id="saveLocationBtn">
-                        Save
-                    </button>
-                </div>
-            </form>
-
+            <div class="pagination-controls">
+                <select id="pageSize" class="form-select" aria-label="Rows per page">
+                    <option value="10" selected>10 / page</option>
+                    <option value="25">25 / page</option>
+                    <option value="50">50 / page</option>
+                    <option value="100">100 / page</option>
+                </select>
+                <button type="button" id="previousPage" class="pagination-btn" aria-label="Previous page">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+                <div id="pageNumbers" class="page-numbers"></div>
+                <button type="button" id="nextPage" class="pagination-btn" aria-label="Next page">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            </div>
         </div>
     </div>
 </div>
 
+
+<!-- Add / Edit Modal -->
+<div class="modal fade" id="locationModal" tabindex="-1" aria-labelledby="locationModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content crud-modal-content">
+            <form id="locationForm" novalidate>
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title" id="locationModalTitle">New District</h5>
+                        <p class="text-muted small mb-0" id="locationModalSubtitle">Enter the district details below.</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div id="locationFormAlert" class="crud-form-alert" hidden></div>
+                    <input type="hidden" id="locationId">
+                    <input type="hidden" id="locationType" value="district">
+
+                    <div class="form-group mb-3" id="cityDistrictGroup" hidden>
+                        <label for="cityDistrict">District <span>*</span></label>
+                        <select id="cityDistrict" class="form-select">
+                            <option value="">Select District</option>
+                        </select>
+                        <small id="cityDistrictError" class="crud-field-error"></small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="locationName"><span id="locationNameLabel">District Name</span> <span>*</span></label>
+                        <input type="text" id="locationName" class="form-control"
+                               placeholder="Enter district name" maxlength="100">
+                        <small id="locationNameError" class="crud-field-error"></small>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="saveLocationBtn">
+                        <i class="bi bi-check-lg"></i> Save
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteLocationModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered delete-modal-dialog">
+        <div class="modal-content delete-modal-content">
+            <div class="delete-modal-close">
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="delete-modal-body">
+                <div class="delete-warning-icon"><i class="bi bi-trash3"></i></div>
+                <h6>Are you sure you want to delete <b id="deleteLocationName">this location</b>?</h6>
+                <div id="deleteLocationBlocked" class="delete-blocked"></div>
+            </div>
+            <div class="delete-modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteLocationBtn">
+                    <i class="bi bi-trash3"></i> Delete
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="crudToastContainer" class="crud-toast-container" aria-live="polite"></div>
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/locations.js' %}"></script>
+<script src="{% static 'js/crud_common.js' %}?v=20261204x"></script>
+<script src="{% static 'js/locations.js' %}?v=20261204x"></script>
 {% endblock %}

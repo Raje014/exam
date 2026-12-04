@@ -2,154 +2,266 @@
 {% load static %}
 
 {% block title %}Push Candidates{% endblock %}
+{% block breadcrumb %}Push Candidates{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/pages/push_candidate.css' %}">
+<link rel="stylesheet" href="{% static 'css/pages/crud.css' %}?v=20261204x">
+<link rel="stylesheet" href="{% static 'css/pages/push_candidate.css' %}?v=20261204x">
 {% endblock %}
 
 {% block content %}
 <div class="page-container">
 
-    <div class="page-heading">
+    <!-- Page heading -->
+    <div class="crud-page-heading">
         <div>
             <h2>Push Candidates</h2>
-            <p>Review candidates before releasing them to assigned invigilators.</p>
+            <p>Review each exam slot and release its candidates to the assigned invigilators.</p>
         </div>
     </div>
 
-    <!-- Exam and Slot Selection -->
-    <div class="push-card">
-
-        <div class="section-heading">
-            <div class="section-icon">
-                <i class="bi bi-send"></i>
-            </div>
-            <div>
-                <h5>Candidate Release</h5>
-                <p>Select an exam and slot to view allocated candidates.</p>
-            </div>
+    <!-- Statistics -->
+    <div class="crud-stats">
+        <div class="crud-stat-card">
+            <div class="stat-icon blue"><i class="bi bi-calendar-event"></i></div>
+            <div><span>Slots With Candidates</span><h3 id="statSlots">0</h3></div>
         </div>
-
-        <div class="form-grid">
-
-            <div class="form-group">
-                <label for="examSelect">Exam <span>*</span></label>
-                <select id="examSelect" class="form-select">
-                    <option value="">Loading exams...</option>
-                </select>
-                <small id="examError" class="field-error"></small>
-            </div>
-
-            <div class="form-group">
-                <label for="slotSelect">Exam Slot <span>*</span></label>
-                <select id="slotSelect" class="form-select" disabled>
-                    <option value="">Select an exam first</option>
-                </select>
-                <small id="slotError" class="field-error"></small>
-            </div>
-
+        <div class="crud-stat-card">
+            <div class="stat-icon green"><i class="bi bi-send-check"></i></div>
+            <div><span>Released</span><h3 id="statReleased">0</h3></div>
+        </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon orange"><i class="bi bi-hourglass-split"></i></div>
+            <div><span>Pending Release</span><h3 id="statPending">0</h3></div>
+        </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon purple"><i class="bi bi-people"></i></div>
+            <div><span>Candidates Released</span><h3 id="statCandidates">0</h3></div>
         </div>
     </div>
 
-    <!-- Candidate Preview -->
-    <div id="candidateSection" class="candidate-section" style="display:none;">
-
-        <div class="candidate-header">
+    <div class="crud-card">
+        <div class="crud-card-heading">
             <div>
-                <h5>Candidate Details</h5>
-                <p>Review the candidates allocated to this exam and slot.</p>
+                <h5>Release Overview</h5>
+                <p>Every exam slot with its candidates, venues and invigilators.</p>
             </div>
+            <span class="crud-count" id="slotCount">0 slots</span>
+        </div>
 
-            <div class="candidate-count">
-                <span id="candidateCount">0</span>
-                <small>Total Candidates</small>
+        <!-- Filters -->
+        <div class="crud-filters crud-filters-5">
+            <div class="filter-group">
+                <label for="examFilter">Exam</label>
+                <select id="examFilter" class="form-select">
+                    <option value="">All Exams</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="dateFilter">Date</label>
+                <select id="dateFilter" class="form-select" disabled>
+                    <option value="">Select Exam First</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="slotFilter">Slot</label>
+                <select id="slotFilter" class="form-select" disabled>
+                    <option value="">Select Date First</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="statusFilter">Release Status</label>
+                <select id="statusFilter" class="form-select">
+                    <option value="">All</option>
+                    <option value="pending">Pending</option>
+                    <option value="released">Released</option>
+                    <option value="empty">No candidates</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="scheduleFilter">Schedule</label>
+                <select id="scheduleFilter" class="form-select">
+                    <option value="">All</option>
+                    <option value="today">Today</option>
+                    <option value="upcoming">Upcoming</option>
+                    <option value="completed">Completed</option>
+                </select>
+            </div>
+            <div class="filter-actions">
+                <button type="button" class="btn btn-light" id="resetFilters">
+                    <i class="bi bi-arrow-counterclockwise"></i> Reset
+                </button>
             </div>
         </div>
 
-        <div class="table-responsive">
-            <table class="candidate-table">
+        <!-- Search -->
+        <div class="crud-search-row">
+            <div class="crud-search">
+                <i class="bi bi-search"></i>
+                <input type="text" id="slotSearch" placeholder="Search exam, slot name or date..." autocomplete="off">
+            </div>
+            <span class="crud-search-count" id="searchCount">0 records</span>
+        </div>
+
+        <!-- Table -->
+        <div class="table-responsive crud-table-wrapper">
+            <table class="table crud-table" id="releaseTable">
                 <thead>
                     <tr>
-                        <th>#</th>
-                        <th>Register Number</th>
-                        <th>Candidate Name</th>
-                        <th>Post</th>
-                        <th>Venue</th>
+                        <th>S.no</th>
+                        <th><button type="button" class="sort-btn" data-sort="exam">Exam <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="slot">Exam Slot <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="candidates">Candidates <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="venues">Venues <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="invigilators">Invigilators <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="status">Status <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th class="text-end">Action</th>
                     </tr>
                 </thead>
-
-                <tbody id="candidateTableBody">
-                    <tr>
-                        <td colspan="5" class="empty-row">
-                            No candidates found.
-                        </td>
-                    </tr>
+                <tbody id="releaseTableBody">
+                    <tr><td colspan="8" class="crud-empty">Loading exam slots...</td></tr>
                 </tbody>
             </table>
         </div>
 
-        <div class="push-actions">
-            <button type="button" id="pushButton" class="push-btn" disabled>
-                <i class="bi bi-send"></i>
-                <span>Push Candidates</span>
-            </button>
+        <!-- Pagination -->
+        <div class="crud-pagination">
+            <div class="pagination-info">
+                Showing <strong id="paginationStart">0</strong> -
+                <strong id="paginationEnd">0</strong> of
+                <strong id="paginationTotal">0</strong> slots
+            </div>
+            <div class="pagination-controls">
+                <select id="pageSize" class="form-select" aria-label="Rows per page">
+                    <option value="10" selected>10 / page</option>
+                    <option value="25">25 / page</option>
+                    <option value="50">50 / page</option>
+                    <option value="100">100 / page</option>
+                </select>
+                <button type="button" id="previousPage" class="pagination-btn" aria-label="Previous page">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+                <div id="pageNumbers" class="page-numbers"></div>
+                <button type="button" id="nextPage" class="pagination-btn" aria-label="Next page">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            </div>
         </div>
-
     </div>
-
-    <!-- Release Result -->
-    <div id="resultSection" class="result-section" style="display:none;">
-
-        <div class="result-heading">
-            <div>
-                <h5>Release Summary</h5>
-                <p id="resultMessage"></p>
-            </div>
-
-            <span class="success-label">
-                <i class="bi bi-check-circle"></i>
-                Released
-            </span>
-        </div>
-
-        <div class="summary-grid">
-
-            <div class="summary-card">
-                <span>Total Candidates</span>
-                <h3 id="totalCandidates">0</h3>
-            </div>
-
-            <div class="summary-card">
-                <span>Release Status</span>
-                <h3 id="releaseStatus">-</h3>
-            </div>
-
-        </div>
-
-        <div class="release-info">
-            <div>
-                <span>Exam</span>
-                <strong id="releasedExam">-</strong>
-            </div>
-
-            <div>
-                <span>Exam Slot</span>
-                <strong id="releasedSlot">-</strong>
-            </div>
-
-            <div>
-                <span>Released At</span>
-                <strong id="releasedAt">-</strong>
-            </div>
-        </div>
-
-    </div>
-
-    <div id="pageMessage" class="page-message" style="display:none;"></div>
-
 </div>
+
+
+<!-- Count details popup (candidates / venues / invigilators of one slot) -->
+<div class="modal fade" id="listModal" tabindex="-1" aria-labelledby="listModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content crud-modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="listModalTitle">Details</h5>
+                    <p class="text-muted small mb-0" id="listModalSubtitle"></p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="crud-search push-list-search mb-3">
+                    <i class="bi bi-search"></i>
+                    <input type="text" id="listSearch" placeholder="Search..." autocomplete="off">
+                </div>
+                <div class="table-responsive push-list-table">
+                    <table class="table crud-table">
+                        <thead id="listModalHead"></thead>
+                        <tbody id="listModalBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <span class="me-auto text-muted small" id="listModalCount"></span>
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Review & Push Modal -->
+<div class="modal fade" id="reviewModal" tabindex="-1" aria-labelledby="reviewTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content crud-modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="reviewTitle">Review &amp; Push</h5>
+                    <p class="text-muted small mb-0" id="reviewSubtitle"></p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <div id="reviewReleased" class="push-released-note" hidden></div>
+
+                <div class="push-summary">
+                    <div><span>Candidates</span><strong id="reviewCandidates">0</strong></div>
+                    <div><span>Venues</span><strong id="reviewVenues">0</strong></div>
+                    <div><span>Invigilators</span><strong id="reviewInvigilators">0</strong></div>
+                    <div><span>Photos Missing</span><strong id="reviewNoPhoto">0</strong></div>
+                </div>
+
+                <div id="reviewWarnings"></div>
+
+                <p class="push-section-title">Venue breakdown</p>
+                <div class="table-responsive">
+                    <table class="table crud-table push-venue-table">
+                        <thead>
+                            <tr>
+                                <th>Venue</th>
+                                <th>Candidates</th>
+                                <th>Invigilators</th>
+                                <th>Photos Missing</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reviewVenueBody"></tbody>
+                    </table>
+                </div>
+
+                <!-- candidate details in popup -->
+                <!-- <div class="push-candidate-head">
+                    <p class="push-section-title mb-0">Candidates</p>
+                    <div class="crud-search push-candidate-search">
+                        <i class="bi bi-search"></i>
+                        <input type="text" id="reviewSearch" placeholder="Search name or register number..." autocomplete="off">
+                    </div>
+                </div>
+                <div class="push-candidate-list">
+                    <table class="table crud-table">
+                        <thead>
+                            <tr>
+                                <th>S.no</th>
+                                <th>Candidate</th>
+                                <th>Register No</th>
+                                <th>Post</th>
+                                <th>Venue</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reviewCandidateBody"></tbody>
+                    </table>
+                </div> -->
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="pushButton">
+                    <i class="bi bi-send"></i> Push Candidates
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="crudToastContainer" class="crud-toast-container" aria-live="polite"></div>
+
+{{ releases|json_script:"releaseData" }}
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/push_candidate.js' %}"></script>
+<script src="{% static 'js/crud_common.js' %}?v=20261204x"></script>
+<script src="{% static 'js/assignment_rules.js' %}?v=20261204x"></script>
+<script src="{% static 'js/push_candidate.js' %}?v=20261204x"></script>
 {% endblock %}

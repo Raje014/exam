@@ -148,10 +148,12 @@ class Invigilator(models.Model):
     def save(self, *args, **kwargs):
 
         # Generate Invigilator ID
-        if not self.invigilator_id:
-            last = Invigilator.objects.order_by("-id").first()
-            next_id = 1 if last is None else last.id + 1
-            self.invigilator_id = f"INV{next_id:04d}"
+        # Disabled for now: the invigilator ID is entered manually in the admin form.
+        # Uncomment to auto-generate IDs like INV0001 again.
+        # if not self.invigilator_id:
+        #     last = Invigilator.objects.order_by("-id").first()
+        #     next_id = 1 if last is None else last.id + 1
+        #     self.invigilator_id = f"INV{next_id:04d}"
 
         # Default initial password = phone number
         if not self.password:

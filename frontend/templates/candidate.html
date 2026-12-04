@@ -2,75 +2,66 @@
 {% load static %}
 
 {% block title %}Candidate Management{% endblock %}
+{% block breadcrumb %}Candidates{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/pages/candidate.css' %}">
+<link rel="stylesheet" href="{% static 'css/pages/crud.css' %}?v=20261204x">
+<link rel="stylesheet" href="{% static 'css/pages/candidate.css' %}?v=20261204x">
 {% endblock %}
 
 {% block content %}
 <div class="page-container">
 
     <!-- Page heading -->
-    <div class="page-heading candidate-page-heading">
+    <div class="crud-page-heading">
         <div>
             <h2>Candidate Management</h2>
-            <p>Manage candidate details, exam slots and venue allocations.</p>
+            <p>Register candidates and allocate them to an exam slot and venue.</p>
         </div>
 
-        <div class="candidate-header-actions">
+        <div class="crud-header-actions">
             <button type="button" class="btn btn-outline-primary" id="openBulkUploadBtn">
-                <i class="bi bi-upload"></i>
-                Bulk Upload
+                <i class="bi bi-upload"></i> Bulk Upload
             </button>
-
             <button type="button" class="btn btn-primary" id="addCandidateBtn">
-                <i class="bi bi-plus-lg"></i>
-                New Candidate
+                <i class="bi bi-plus-lg"></i> New Candidate
             </button>
         </div>
     </div>
 
     <!-- Statistics -->
-    <div class="candidate-stats">
-        <div class="candidate-stat-card">
+    <div class="crud-stats">
+        <div class="crud-stat-card">
             <div class="stat-icon blue"><i class="bi bi-people"></i></div>
-            <div>
-                <span>Total Candidates</span>
-                <h3 id="totalCandidates">0</h3>
-            </div>
+            <div><span>Total Candidates</span><h3 id="statTotal">0</h3></div>
         </div>
-
-        <div class="candidate-stat-card">
-            <div class="stat-icon green"><i class="bi bi-journal-check"></i></div>
-            <div>
-                <span>Exams</span>
-                <h3 id="totalExams">0</h3>
-            </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon green"><i class="bi bi-person-bounding-box"></i></div>
+            <div><span>Photo Uploaded</span><h3 id="statWithPhoto">0</h3></div>
         </div>
-
-        <div class="candidate-stat-card">
-            <div class="stat-icon orange"><i class="bi bi-building"></i></div>
-            <div>
-                <span>Venues</span>
-                <h3 id="totalVenues">0</h3>
-            </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon orange"><i class="bi bi-person-exclamation"></i></div>
+            <div><span>Photo Missing</span><h3 id="statWithoutPhoto">0</h3></div>
+        </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon purple"><i class="bi bi-building"></i></div>
+            <div><span>Venues Allocated</span><h3 id="statVenues">0</h3></div>
         </div>
     </div>
 
     <!-- Candidate list -->
-    <div class="candidate-card">
+    <div class="crud-card">
 
-        <div class="candidate-card-heading">
+        <div class="crud-card-heading">
             <div>
                 <h5>Candidate Details</h5>
                 <p>View and manage registered candidates.</p>
             </div>
-            <span class="candidate-count" id="candidateCount">0 candidates</span>
+            <span class="crud-count" id="candidateCount">0 candidates</span>
         </div>
 
         <!-- Filters -->
-        <div class="candidate-filters">
-
+        <div class="crud-filters crud-filters-5">
             <div class="filter-group">
                 <label for="examFilter">Exam</label>
                 <select id="examFilter" class="form-select">
@@ -79,9 +70,16 @@
             </div>
 
             <div class="filter-group">
-                <label for="slotFilter">Exam Slot</label>
+                <label for="dateFilter">Date</label>
+                <select id="dateFilter" class="form-select" disabled>
+                    <option value="">Select Exam First</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="slotFilter">Slot</label>
                 <select id="slotFilter" class="form-select" disabled>
-                    <option value="">All Slots</option>
+                    <option value="">Select Date First</option>
                 </select>
             </div>
 
@@ -92,240 +90,313 @@
                 </select>
             </div>
 
+            <!-- <div class="filter-group">
+                <label for="photoFilter">Photo</label>
+                <select id="photoFilter" class="form-select">
+                    <option value="">All</option>
+                    <option value="with">Uploaded</option>
+                    <option value="without">Missing</option>
+                </select>
+            </div> -->
+
             <div class="filter-actions">
-                <button type="button" class="btn btn-primary" id="applyFilters">
-                    <i class="bi bi-funnel"></i> Apply
-                </button>
                 <button type="button" class="btn btn-light" id="resetFilters">
-                    Reset
+                    <i class="bi bi-arrow-counterclockwise"></i> Reset
                 </button>
             </div>
-
         </div>
 
         <!-- Search -->
-        <div class="candidate-search-row">
-            <div class="candidate-search">
+        <div class="crud-search-row">
+            <div class="crud-search">
                 <i class="bi bi-search"></i>
                 <input type="text" id="candidateSearch"
-                       placeholder="Search register number, candidate name or post...">
+                       placeholder="Search name, register number or exam..." autocomplete="off">
             </div>
-            <span id="searchCount">0 records</span>
+            <span class="crud-search-count" id="searchCount">0 records</span>
         </div>
 
         <!-- Table -->
-        <div class="table-responsive candidate-table-wrapper">
-            <table class="table candidate-table">
+        <div class="table-responsive crud-table-wrapper">
+            <table class="table crud-table" id="candidateTable">
                 <thead>
                     <tr>
-                        <th>#</th>
-                        <th>Candidate</th>
-                        <th>Register Number</th>
-                        <th>Exam</th>
-                        <th>Post</th>
-                        <th>Venue</th>
-                        <th>Exam Slot</th>
+                        <th>S.no</th>
+                        <th><button type="button" class="sort-btn" data-sort="register_number">Register Number <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="name">Candidate Name <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="exam">Exam <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="venue">Venue <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="date">Date <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="slot">Slot <i class="bi bi-arrow-down-up"></i></button></th>
                         <th class="text-end">Actions</th>
                     </tr>
                 </thead>
-
                 <tbody id="candidateTableBody">
-                    <tr>
-                        <td colspan="8" class="candidate-empty">
-                            Loading candidates...
-                        </td>
-                    </tr>
+                    <tr><td colspan="8" class="crud-empty">Loading candidates...</td></tr>
                 </tbody>
             </table>
         </div>
 
+        <!-- Pagination -->
+        <div class="crud-pagination">
+            <div class="pagination-info">
+                Showing <strong id="paginationStart">0</strong> -
+                <strong id="paginationEnd">0</strong> of
+                <strong id="paginationTotal">0</strong> candidates
+            </div>
+
+            <div class="pagination-controls">
+                <select id="pageSize" class="form-select" aria-label="Rows per page">
+                    <option value="10" selected>10 / page</option>
+                    <option value="25">25 / page</option>
+                    <option value="50">50 / page</option>
+                    <option value="100">100 / page</option>
+                </select>
+                <button type="button" id="previousPage" class="pagination-btn" aria-label="Previous page">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+                <div id="pageNumbers" class="page-numbers"></div>
+                <button type="button" id="nextPage" class="pagination-btn" aria-label="Next page">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            </div>
+        </div>
     </div>
-
-    <div id="candidateMessage" class="candidate-message" style="display:none;"></div>
-
 </div>
 
 
 <!-- Add / Edit Candidate Modal -->
-<div class="modal fade" id="candidateModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content candidate-modal-content">
-
-            <form id="candidateForm" enctype="multipart/form-data">
-
+<div class="modal fade" id="candidateModal" tabindex="-1" aria-labelledby="candidateModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content crud-modal-content">
+            <form id="candidateForm" novalidate>
                 <div class="modal-header">
                     <div>
                         <h5 class="modal-title" id="candidateModalTitle">New Candidate</h5>
-                        <p class="text-muted small mb-0">Enter the candidate details below.</p>
+                        <p class="text-muted small mb-0">Enter the candidate details and allocation.</p>
                     </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
 
                 <div class="modal-body">
-
+                    <div id="candidateFormAlert" class="crud-form-alert" hidden></div>
                     <input type="hidden" id="candidateId">
 
-                    <div class="form-group mb-3">
-                        <label for="candidateName">Candidate Name <span>*</span></label>
-                        <input type="text" id="candidateName" class="form-control"
-                               placeholder="Enter candidate name" required>
-                        <small id="candidateNameError" class="candidate-field-error"></small>
+                    <div>
+                        <div class="candidate-fields">
+                            <p class="candidate-form-section">Personal Details</p>
+
+                            <div class="crud-form-row mb-3">
+                                <div class="form-group">
+                                    <label for="candidateName">Candidate Name <span>*</span></label>
+                                    <input type="text" id="candidateName" class="form-control"
+                                           placeholder="Enter full name" maxlength="150" required>
+                                    <small id="candidateNameError" class="crud-field-error"></small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="candidateRegister">Register Number <span>*</span></label>
+                                    <input type="text" id="candidateRegister" class="form-control"
+                                           placeholder="e.g. TN123SSC0001" maxlength="12" required autocomplete="off">
+                                    <small id="candidateRegisterError" class="crud-field-error"></small>
+                                    <small class="crud-form-hint">Exactly 12 characters.</small>
+                                </div>
+                            </div>
+
+                            <div class="candidate-form-row-3 mb-3">
+                                <div class="form-group">
+                                    <label for="candidateAge">Age <span>*</span></label>
+                                    <input type="number" id="candidateAge" class="form-control"
+                                           placeholder="Age" min="1" max="100" required>
+                                    <small id="candidateAgeError" class="crud-field-error"></small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="candidateGender">Gender <span>*</span></label>
+                                    <select id="candidateGender" class="form-select" required>
+                                        <option value="">Select</option>
+                                        <option value="Male">Male</option>
+                                        <option value="Female">Female</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                    <small id="candidateGenderError" class="crud-field-error"></small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="candidatePost">Post <span>*</span></label>
+                                    <input type="text" id="candidatePost" class="form-control"
+                                           placeholder="e.g. Assistant" maxlength="150" required>
+                                    <small id="candidatePostError" class="crud-field-error"></small>
+                                </div>
+                            </div>
+
+                            <div class="form-group mb-3">
+                                <label for="candidatePhoto">Photo</label>
+                                <input type="file" id="candidatePhoto" class="form-control form-control-sm"
+                                       accept="image/jpeg,image/png,image/webp">
+                                <small class="crud-form-hint" id="candidatePhotoHint">JPG, PNG or WEBP · max 5 MB</small>
+                                <small id="candidatePhotoError" class="crud-field-error"></small>
+                            </div>
+
+                            <p class="candidate-form-section">Exam Allocation</p>
+
+                            <div class="form-group mb-3">
+                                <label for="candidateExam">Exam <span>*</span></label>
+                                <select id="candidateExam" class="form-select" required>
+                                    <option value="">Select Exam</option>
+                                </select>
+                                <small id="candidateExamError" class="crud-field-error"></small>
+                            </div>
+
+                            <div class="form-group mb-3">
+                                <label for="candidateDate">Date <span>*</span></label>
+                                <select id="candidateDate" class="form-select" required disabled>
+                                    <option value="">Select Exam First</option>
+                                </select>
+                                <small id="candidateDateError" class="crud-field-error"></small>
+                            </div>
+
+                            <div class="form-group mb-3">
+                                <label for="candidateSlot">Exam Slot <span>*</span></label>
+                                <select id="candidateSlot" class="form-select" required disabled>
+                                    <option value="">Select Date First</option>
+                                </select>
+                                <small id="candidateSlotError" class="crud-field-error"></small>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="candidateVenue">Venue <span>*</span></label>
+                                <select id="candidateVenue" class="form-select" required>
+                                    <option value="">Select Venue</option>
+                                </select>
+                                <small id="candidateVenueError" class="crud-field-error"></small>
+                            </div>
+                        </div>
                     </div>
-
-                    <div class="form-group mb-3">
-                        <label for="candidateRegister">Register Number <span>*</span></label>
-                        <input type="text" id="candidateRegister" class="form-control"
-                               placeholder="Enter register number" required>
-                        <small id="candidateRegisterError" class="candidate-field-error"></small>
-                    </div>
-
-                    <div class="form-group mb-3">
-                        <label for="candidateAge">Age <span>*</span></label>
-                        <input type="number" id="candidateAge" class="form-control"
-                            placeholder="Enter candidate age" min="1" max="100" required>
-                        <small id="candidateAgeError" class="candidate-field-error"></small>
-                    </div>
-
-                    <div class="form-group mb-3">
-                        <label for="candidateGender">Gender <span>*</span></label>
-                        <input type="text" id="candidateGender" class="form-control"
-                            placeholder="Enter gender" required>
-                        <small id="candidateGenderError" class="candidate-field-error"></small>
-                    </div>
-
-                    <!-- gender dropdown -->
-                    <!-- <div class="form-group mb-3">
-                        <label for="candidateGender">Gender <span>*</span></label>
-                        <select id="candidateGender" class="form-select" required>
-                            <option value="">Select gender</option>
-                            <option value="Male">Male</option>
-                            <option value="Female">Female</option>
-                            <option value="Other">Other</option>
-                        </select>
-                        <small id="candidateGenderError" class="candidate-field-error"></small>
-                    </div> -->
-
-                    <div class="form-group mb-3">
-                        <label for="candidateExam">Exam <span>*</span></label>
-                        <select id="candidateExam" class="form-select" required>
-                            <option value="">Select Exam</option>
-                        </select>
-                        <small id="candidateExamError" class="candidate-field-error"></small>
-                    </div>
-
-                    <div class="form-group mb-3">
-                        <label for="candidateSlot">Exam Slot <span>*</span></label>
-                        <select id="candidateSlot" class="form-select" required disabled>
-                            <option value="">Select Exam First</option>
-                        </select>
-                        <small id="candidateSlotError" class="candidate-field-error"></small>
-                    </div>
-
-                    <div class="form-group mb-3">
-                        <label for="candidateVenue">Venue <span>*</span></label>
-                        <select id="candidateVenue" class="form-select" required>
-                            <option value="">Select Venue</option>
-                        </select>
-                        <small id="candidateVenueError" class="candidate-field-error"></small>
-                    </div>                 
-
-                    <div class="form-group mb-3">
-                        <label for="candidatePost">Post</label>
-                        <input type="text" id="candidatePost" class="form-control"
-                               placeholder="Enter post">
-                        <small id="candidatePostError" class="candidate-field-error"></small>
-                    </div>
-
-                    <div class="form-group mb-3">
-                        <label for="candidatePhoto">Candidate Photo</label>
-                        <input type="file" id="candidatePhoto" class="form-control"
-                               accept="image/*">
-                        <div id="currentPhoto" class="current-photo"></div>
-                    </div>
-
                 </div>
 
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">
-                        Cancel
-                    </button>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary" id="saveCandidateBtn">
                         <i class="bi bi-check-lg"></i> Save Candidate
                     </button>
                 </div>
-
             </form>
         </div>
     </div>
 </div>
 
 
-
 <!-- Bulk Upload Modal -->
-<div class="modal fade" id="bulkUploadModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content candidate-modal-content">
+<div class="modal fade" id="bulkUploadModal" tabindex="-1" aria-labelledby="bulkUploadTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content crud-modal-content">
             <div class="modal-header">
                 <div>
-                    <h5 class="modal-title">Bulk Upload Candidates</h5>
-                    <p class="text-muted small mb-0">
-                        Import multiple candidates using an Excel file.
-                    </p>
+                    <h5 class="modal-title" id="bulkUploadTitle">Bulk Upload Candidates</h5>
+                    <p class="text-muted small mb-0">Import many candidates for one exam slot from an Excel file.</p>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
 
             <div class="modal-body">
-                <div class="upload-instructions">
-                    <div class="upload-icon">
-                        <i class="bi bi-file-earmark-spreadsheet"></i>
-                    </div>
-                    <div>
-                        <strong>Excel file format</strong>
-                        <p>Download the template and fill in the candidate details.</p>
+
+                <!-- Step 1 -->
+                <div class="bulk-step">
+                    <div class="bulk-step-number">1</div>
+                    <div class="bulk-step-body">
+                        <strong>Choose the allocation</strong>
+                        <p>Every candidate in the file is registered to this exam and slot.</p>
+
+                        <div class="crud-form-row bulk-allocation">
+                            <div class="form-group">
+                                <label for="bulkExam">Exam <span>*</span></label>
+                                <select id="bulkExam" class="form-select">
+                                    <option value="">Select Exam</option>
+                                </select>
+                                <small id="bulkExamError" class="crud-field-error"></small>
+                            </div>
+                            <div class="form-group">
+                                <label for="bulkDate">Date <span>*</span></label>
+                                <select id="bulkDate" class="form-select" disabled>
+                                    <option value="">Select Exam First</option>
+                                </select>
+                                <small id="bulkDateError" class="crud-field-error"></small>
+                            </div>
+                            <div class="form-group">
+                                <label for="bulkSlot">Slot <span>*</span></label>
+                                <select id="bulkSlot" class="form-select" disabled>
+                                    <option value="">Select Date First</option>
+                                </select>
+                                <small id="bulkSlotError" class="crud-field-error"></small>
+                            </div>
+                            <div class="form-group">
+                                <label for="bulkVenue">Default Venue <span>*</span></label>
+                                <select id="bulkVenue" class="form-select">
+                                    <option value="">Select Venue</option>
+                                </select>
+                                <small id="bulkVenueError" class="crud-field-error"></small>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                <button type="button"
-                        class="btn btn-outline-primary btn-sm mb-4"
-                        id="downloadExcelTemplate">
-                    <i class="bi bi-download"></i> Download Excel Template
-                </button>
-
-                <div class="form-group">
-                    <label for="bulkCandidateFile">Choose Excel File <span>*</span></label>
-                    <input type="file"
-                           id="bulkCandidateFile"
-                           class="form-control"
-                           accept=".xlsx,.xls">
+                <!-- Step 2 -->
+                <div class="bulk-step">
+                    <div class="bulk-step-number">2</div>
+                    <div class="bulk-step-body">
+                        <strong>Fill in the template</strong>
+                        <p>
+                            Columns: <code>register_number</code> (exactly 12 characters), <code>name</code>, <code>age</code>,
+                            <code>gender</code>, <code>post</code>. Optional <code>venue_code</code>
+                            overrides the default venue for that row.
+                        </p>
+                        <button type="button" class="btn btn-outline-primary btn-sm" id="downloadExcelTemplate">
+                            <i class="bi bi-download"></i> Download Template
+                        </button>
+                    </div>
                 </div>
 
-                <small class="text-muted d-block mt-2">
-                    Required columns: exam_id, slot_id, venue_id,
-                    register_number, name, age, gender, post.
-                </small>
+                <!-- Step 3 -->
+                <div class="bulk-step">
+                    <div class="bulk-step-number">3</div>
+                    <div class="bulk-step-body">
+                        <strong>Upload the file</strong>
+                        <p>We check every row before anything is saved.</p>
 
-                <div id="bulkUploadProgress" class="mt-4" style="display:none;">
+                        <label class="bulk-dropzone" for="bulkCandidateFile" id="bulkDropzone">
+                            <i class="bi bi-file-earmark-spreadsheet"></i>
+                            <span id="bulkFileName">Click to choose or drop an Excel file (.xlsx, .xls)</span>
+                        </label>
+                        <input type="file" id="bulkCandidateFile" accept=".xlsx,.xls" hidden>
+                        <small id="bulkFileError" class="crud-field-error"></small>
+                    </div>
+                </div>
+
+                <!-- Preview -->
+                <div id="bulkPreview" class="bulk-preview" hidden>
+                    <div class="bulk-preview-stats">
+                        <div><span>Rows</span><strong id="bulkRowCount">0</strong></div>
+                        <div class="ok"><span>Ready</span><strong id="bulkValidCount">0</strong></div>
+                        <div class="bad"><span>With errors</span><strong id="bulkInvalidCount">0</strong></div>
+                    </div>
+                    <div id="bulkErrorList" class="bulk-error-list"></div>
+                </div>
+
+                <!-- Progress -->
+                <div id="bulkUploadProgress" class="bulk-progress" hidden>
                     <div class="d-flex justify-content-between mb-2">
-                        <small>Upload progress</small>
+                        <small>Uploading candidates…</small>
                         <small id="bulkProgressText">0%</small>
                     </div>
                     <div class="progress">
-                        <div id="bulkProgressBar"
-                             class="progress-bar"
-                             role="progressbar"
-                             style="width:0%"></div>
+                        <div id="bulkProgressBar" class="progress-bar" role="progressbar" style="width:0%"></div>
                     </div>
                 </div>
 
-                <div id="bulkUploadResult" class="mt-3" style="display:none;"></div>
+                <div id="bulkUploadResult" class="bulk-result" hidden></div>
             </div>
 
             <div class="modal-footer">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">
-                    Cancel
-                </button>
-                <button type="button" class="btn btn-primary" id="bulkUploadBtn">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal" id="bulkCancelBtn">Cancel</button>
+                <button type="button" class="btn btn-primary" id="bulkUploadBtn" disabled>
                     <i class="bi bi-upload"></i> Upload Candidates
                 </button>
             </div>
@@ -333,36 +404,22 @@
     </div>
 </div>
 
-<!-- Delete Confirmation Modal: outside Bulk Upload Modal -->
+
+<!-- Delete Confirmation Modal -->
 <div class="modal fade" id="deleteCandidateModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered delete-modal-dialog">
         <div class="modal-content delete-modal-content">
             <div class="delete-modal-close">
-                <button type="button"
-                        class="btn-close"
-                        data-bs-dismiss="modal"
-                        aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-
             <div class="delete-modal-body">
-                <div class="delete-warning-icon">
-                    <i class="bi bi-trash3"></i>
-                </div>
-                <!-- <h5>Delete Candidate?</h5> -->
-                <h6>
-                <strong>
-                    Are you sure you want to delete
-                    <b id="deleteCandidateName">this candidate</b>?
-                </strong></h6>
+                <div class="delete-warning-icon"><i class="bi bi-trash3"></i></div>
+                <h6>Are you sure you want to delete <b id="deleteCandidateName">this candidate</b>?</h6>
+                <p>Their attendance records will also be removed.</p>
             </div>
-
             <div class="delete-modal-footer">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">
-                    Cancel
-                </button>
-                <button type="button"
-                        class="btn btn-danger"
-                        id="confirmDeleteCandidateBtn">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteCandidateBtn">
                     <i class="bi bi-trash3"></i> Delete Candidate
                 </button>
             </div>
@@ -370,12 +427,39 @@
     </div>
 </div>
 
-<!-- Toast container: outside all modals -->
-<div id="candidateToastContainer" class="candidate-toast-container"></div>
 
+<!-- View Candidate Modal: photo left, details right -->
+<div class="modal fade" id="candidateViewModal" tabindex="-1" aria-labelledby="candidateViewTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content crud-modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="candidateViewTitle">Candidate Details</h5>
+                    <p class="text-muted small mb-0" id="candidateViewSubtitle"></p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="cand-view">
+                    <div class="cand-view-photo" id="candidateViewPhoto"></div>
+                    <dl class="cand-view-details" id="candidateViewDetails"></dl>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="candidateViewEditBtn">
+                    <i class="bi bi-pencil"></i> Edit
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="crudToastContainer" class="crud-toast-container" aria-live="polite"></div>
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
-<script src="{% static 'js/candidate.js' %}"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="{% static 'js/crud_common.js' %}?v=20261204x"></script>
+<script src="{% static 'js/candidate.js' %}?v=20261204x"></script>
 {% endblock %}

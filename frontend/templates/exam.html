@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Exam Management{% endblock %}
+{% block breadcrumb %}Exams{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/pages/crud.css' %}?v=20261204x">
+<link rel="stylesheet" href="{% static 'css/pages/exam.css' %}?v=20261204x">
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+
+    <!-- Page heading -->
+    <div class="crud-page-heading">
+        <div>
+            <h2>Exam Management</h2>
+            <p>Create exams, set their schedule window and manage their slots.</p>
+        </div>
+
+        <div class="crud-header-actions">
+            <button type="button" class="btn btn-outline-primary" id="openBulkUploadBtn">
+                <i class="bi bi-upload"></i> Bulk Upload
+            </button>
+            <button type="button" class="btn btn-primary" id="addExamBtn">
+                <i class="bi bi-plus-lg"></i> New Exam
+            </button>
+        </div>
+    </div>
+
+    <!-- Statistics -->
+    <div class="crud-stats">
+        <div class="crud-stat-card">
+            <div class="stat-icon blue"><i class="bi bi-journal-text"></i></div>
+            <div><span>Total Exams</span><h3 id="statTotal">0</h3></div>
+        </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon green"><i class="bi bi-check2-circle"></i></div>
+            <div><span>Active</span><h3 id="statActive">0</h3></div>
+        </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon orange"><i class="bi bi-hourglass-split"></i></div>
+            <div><span>Ongoing</span><h3 id="statOngoing">0</h3></div>
+        </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon purple"><i class="bi bi-calendar-event"></i></div>
+            <div><span>Total Slots</span><h3 id="statSlots">0</h3></div>
+        </div>
+    </div>
+
+    <!-- Exam list -->
+    <div class="crud-card">
+
+        <div class="crud-card-heading">
+            <div>
+                <h5>Exam Details</h5>
+                <p>View and manage all exams.</p>
+            </div>
+            <span class="crud-count" id="examCount">0 exams</span>
+        </div>
+
+        <!-- Filters -->
+        <div class="crud-filters">
+            <div class="filter-group">
+                <label for="statusFilter">Status</label>
+                <select id="statusFilter" class="form-select">
+                    <option value="">All Statuses</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="scheduleFilter">Schedule</label>
+                <select id="scheduleFilter" class="form-select">
+                    <option value="">All Schedules</option>
+                    <option value="upcoming">Upcoming</option>
+                    <option value="ongoing">Ongoing</option>
+                    <option value="completed">Completed</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="dateFilter">Running On</label>
+                <input type="date" id="dateFilter" class="form-control">
+            </div>
+
+            <div class="filter-actions">
+                <button type="button" class="btn btn-light" id="resetFilters">
+                    <i class="bi bi-arrow-counterclockwise"></i> Reset
+                </button>
+            </div>
+        </div>
+
+        <!-- Search -->
+        <div class="crud-search-row">
+            <div class="crud-search">
+                <i class="bi bi-search"></i>
+                <input type="text" id="examSearch"
+                       placeholder="Search exam code or exam name..." autocomplete="off">
+            </div>
+            <span class="crud-search-count" id="searchCount">0 records</span>
+        </div>
+
+        <!-- Table -->
+        <div class="table-responsive crud-table-wrapper">
+            <table class="table crud-table" id="examTable">
+                <thead>
+                    <tr>
+                        <th>S.no</th>
+                        <th><button type="button" class="sort-btn" data-sort="exam_code">Exam Code <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="exam_name">Exam Name <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="from_date">From <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="to_date">To <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="slots">Slots <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="schedule">Schedule <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="is_active">Status <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="examTableBody">
+                    <tr><td colspan="9" class="crud-empty">Loading exams...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        <div class="crud-pagination">
+            <div class="pagination-info">
+                Showing <strong id="paginationStart">0</strong> -
+                <strong id="paginationEnd">0</strong> of
+                <strong id="paginationTotal">0</strong> exams
+            </div>
+
+            <div class="pagination-controls">
+                <select id="pageSize" class="form-select" aria-label="Rows per page">
+                    <option value="10" selected>10 / page</option>
+                    <option value="25">25 / page</option>
+                    <option value="50">50 / page</option>
+                    <option value="100">100 / page</option>
+                </select>
+                <button type="button" id="previousPage" class="pagination-btn" aria-label="Previous page">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+                <div id="pageNumbers" class="page-numbers"></div>
+                <button type="button" id="nextPage" class="pagination-btn" aria-label="Next page">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- Add / Edit Exam Modal -->
+<div class="modal fade" id="examModal" tabindex="-1" aria-labelledby="examModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content crud-modal-content">
+            <form id="examForm" novalidate>
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title" id="examModalTitle">New Exam</h5>
+                        <p class="text-muted small mb-0">Enter the exam details below.</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div id="examFormAlert" class="crud-form-alert" hidden></div>
+                    <input type="hidden" id="examId">
+
+                    <div class="form-group mb-3">
+                        <label for="examCode">Exam Code <span>*</span></label>
+                        <input type="text" id="examCode" class="form-control"
+                               placeholder="e.g. TNPSC001" maxlength="20" required>
+                        <small id="examCodeError" class="crud-field-error"></small>
+                    </div>
+
+                    <div class="form-group mb-3">
+                        <label for="examName">Exam Name <span>*</span></label>
+                        <input type="text" id="examName" class="form-control"
+                               placeholder="e.g. TNPSC GROUP 4" maxlength="200" required>
+                        <small id="examNameError" class="crud-field-error"></small>
+                    </div>
+
+                    <div class="crud-form-row mb-3">
+                        <div class="form-group">
+                            <label for="examFromDate">From Date <span>*</span></label>
+                            <input type="date" id="examFromDate" class="form-control" required>
+                            <small id="examFromDateError" class="crud-field-error"></small>
+                        </div>
+                        <div class="form-group">
+                            <label for="examToDate">To Date <span>*</span></label>
+                            <input type="date" id="examToDate" class="form-control" required>
+                            <small id="examToDateError" class="crud-field-error"></small>
+                        </div>
+                    </div>
+
+                    <div class="form-check form-switch exam-active-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" id="examActive" checked>
+                        <label class="form-check-label" for="examActive">Exam is active</label>
+                    </div>
+                    <small id="examSlotRangeHint" class="crud-form-hint" hidden></small>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="saveExamBtn">
+                        <i class="bi bi-check-lg"></i> Save Exam
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteExamModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered delete-modal-dialog">
+        <div class="modal-content delete-modal-content">
+            <div class="delete-modal-close">
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="delete-modal-body">
+                <div class="delete-warning-icon"><i class="bi bi-trash3"></i></div>
+                <h6>Are you sure you want to delete <b id="deleteExamName">this exam</b>?</h6>
+                <p id="deleteExamWarning"></p>
+                <div id="deleteExamBlocked" class="delete-blocked"></div>
+            </div>
+            <div class="delete-modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteExamBtn">
+                    <i class="bi bi-trash3"></i> Delete Exam
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% include "partials/bulk_upload_modal.html" with bulk_title="Bulk Upload Exams" bulk_subtitle="Create many exams at once from an Excel file." %}
+
+<div id="crudToastContainer" class="crud-toast-container" aria-live="polite"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="{% static 'js/crud_common.js' %}?v=20261204x"></script>
+<script src="{% static 'js/bulk_upload.js' %}?v=20261204x"></script>
+<script src="{% static 'js/exam.js' %}?v=20261204x"></script>
+{% endblock %}

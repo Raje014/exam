@@ -17,6 +17,17 @@ urlpatterns = [
     # location
     path("locations/", views.locationsPage, name="locations"),
 
+    # venues
+    path("venues/", views.venues_page, name="venues"),
+
+    # invigilators
+    path("invigilators/", views.invigilators_page, name="invigilators"),
+    path("invigilator-assignments/", views.invigilator_assignments_page, name="invigilator-assignments"),
+
+    # exams
+    path("exams/", views.exams_page, name="exams"),
+    path("exam-slots/", views.exam_slots_page, name="exam-slots"),
+
     path("candidates/", views.candidates_page, name="candidates"),
 
     path("notfound/", views.notfound, name="notfound"),

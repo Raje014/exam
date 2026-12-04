@@ -103,15 +103,88 @@ def logout_api(request):
     return JsonResponse({
         "message": "Logged out successfully"
     })
+    
 
-
-# DASHBOARD
 @login_required(login_url="/login/")
 def dashboardPage(request):
 
-    context = {
-        "today": timezone.localdate(),
+    today = timezone.localdate()
 
+    # --------------------------------
+    # CURRENT / UPCOMING EXAM
+    # --------------------------------
+
+    current_exam = Exam.objects.filter(
+        from_date__lte=today,
+        to_date__gte=today
+    ).order_by("from_date").first()
+
+    current_exam_status = "Ongoing"
+
+    # If no exam is ongoing, get the next upcoming exam
+    if not current_exam:
+        current_exam = Exam.objects.filter(
+            from_date__gt=today
+        ).order_by("from_date").first()
+
+        current_exam_status = "Upcoming"
+
+    # --------------------------------
+    # CURRENT EXAM COUNTS
+    # --------------------------------
+
+    current_exam_posts = 0
+    current_exam_candidates = 0
+    current_exam_venues = 0
+
+    if current_exam:
+
+        exam_candidates = Candidate.objects.filter(
+            exam=current_exam
+        )
+
+        current_exam_candidates = exam_candidates.count()
+
+        current_exam_posts = (
+            exam_candidates
+            .exclude(post__isnull=True)
+            .exclude(post__exact="")
+            .values("post")
+            .distinct()
+            .count()
+        )
+
+        current_exam_venues = (
+            exam_candidates
+            .exclude(venue__isnull=True)
+            .values("venue_id")
+            .distinct()
+            .count()
+        )
+
+    # --------------------------------
+    # LATEST ATTENDANCE RECORDS
+    # --------------------------------
+
+    recent_attendance = (
+        AttendanceVerification.objects.select_related(
+            "candidate",
+            "slot",
+            "slot__exam",
+            "venue",
+            "invigilator"
+        )
+        .order_by("-verified_at")[:6]
+    )
+
+    # --------------------------------
+    # DASHBOARD CONTEXT
+    # --------------------------------
+
+    context = {
+        "today": today,
+
+        # Main statistics
         "total_exams": Exam.objects.count(),
         "total_slots": ExamSlot.objects.count(),
         "total_venues": Venue.objects.count(),
@@ -129,16 +202,15 @@ def dashboardPage(request):
             is_active=True
         ).count(),
 
-        "recent_candidates": Candidate.objects.select_related(
-            "exam", "venue", "slot"
-        ).order_by("-created_at")[:5],
+        # Attendance
+        "recent_attendance": recent_attendance,
 
-        "recent_assignments": InvigilatorAssignment.objects.select_related(
-            "invigilator",
-            "venue",
-            "slot",
-            "slot__exam"
-        ).order_by("-assigned_at")[:5],
+        # Current exam
+        "current_exam": current_exam,
+        "current_exam_status": current_exam_status,
+        "current_exam_posts": current_exam_posts,
+        "current_exam_candidates": current_exam_candidates,
+        "current_exam_venues": current_exam_venues,
     }
 
     return render(request, "dashboard.html", context)
@@ -161,7 +233,17 @@ def locationsPage(request):
 @login_required(login_url="/login/")
 @ensure_csrf_cookie
 def push_candidates_page(request):
-    return render(request, "push_candidate.html")
+    # Release status per exam slot (read-only), so the page can show Released / Pending.
+    releases = [
+        {
+            "exam": r["exam_id"],
+            "slot": r["slot_id"],
+            "is_released": r["is_released"],
+            "released_at": r["released_at"].isoformat() if r["released_at"] else None,
+        }
+        for r in CandidateRelease.objects.values("exam_id", "slot_id", "is_released", "released_at")
+    ]
+    return render(request, "push_candidate.html", {"releases": releases})
 
 # not found
 @login_required(login_url="/login/")
@@ -172,6 +254,37 @@ def notfound(request):
 def attendance_page(request):
     return render(request, "attendence.html")
 
-@login_required
+@login_required(login_url="/login/")
+@ensure_csrf_cookie
+def invigilators_page(request):
+    return render(request, "invigilator.html")
+
+
+@login_required(login_url="/login/")
+@ensure_csrf_cookie
+def invigilator_assignments_page(request):
+    return render(request, "invigilator_assignment.html")
+
+
+@login_required(login_url="/login/")
+@ensure_csrf_cookie
+def venues_page(request):
+    return render(request, "venue.html")
+
+
+@login_required(login_url="/login/")
+@ensure_csrf_cookie
+def exams_page(request):
+    return render(request, "exam.html")
+
+
+@login_required(login_url="/login/")
+@ensure_csrf_cookie
+def exam_slots_page(request):
+    return render(request, "exam_slot.html")
+
+
+@login_required(login_url="/login/")
+@ensure_csrf_cookie
 def candidates_page(request):
     return render(request, "candidate.html")

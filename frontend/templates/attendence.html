@@ -2,195 +2,179 @@
 {% load static %}
 
 {% block title %}Attendance Records{% endblock %}
+{% block breadcrumb %}Attendance{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/pages/attendence.css' %}">
+<link rel="stylesheet" href="{% static 'css/pages/crud.css' %}?v=20261204y">
+<link rel="stylesheet" href="{% static 'css/pages/attendence.css' %}?v=20261204y">
 {% endblock %}
 
 {% block content %}
 <div class="page-container">
 
-    <div class="page-heading">
+    <!-- Page heading -->
+    <div class="crud-page-heading">
         <div>
             <h2>Attendance Records</h2>
-            <p>View and monitor attendance records synchronized from invigilators.</p>
+            <p>Attendance and face-match results synced from invigilators' devices.</p>
         </div>
 
-        <button class="refresh-btn" id="refreshButton">
-            <i class="bi bi-arrow-clockwise"></i>
-            Refresh
-        </button>
+        <div class="crud-header-actions">
+            <span class="att-last-updated" id="lastUpdated"></span>
+            <button type="button" class="btn btn-outline-primary" id="refreshButton">
+                <i class="bi bi-arrow-clockwise"></i> Refresh
+            </button>
+        </div>
     </div>
 
-    <!-- Summary Cards -->
-    <div class="attendance-stats">
-
-        <div class="stat-card">
-            <div class="stat-icon blue">
-                <i class="bi bi-people"></i>
-            </div>
-            <div>
-                <span>Total Records</span>
-                <h3 id="totalRecords">0</h3>
-            </div>
+    <!-- Statistics (reflect the current exam / slot / venue filters) -->
+    <div class="crud-stats att-stats">
+        <div class="crud-stat-card">
+            <div class="stat-icon blue"><i class="bi bi-clipboard2-check"></i></div>
+            <div><span>Total Records</span><h3 id="statTotal">0</h3></div>
         </div>
-
-        <div class="stat-card">
-            <div class="stat-icon green">
-                <i class="bi bi-person-check"></i>
-            </div>
-            <div>
-                <span>Present</span>
-                <h3 id="presentCount">0</h3>
-            </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon green"><i class="bi bi-person-check"></i></div>
+            <div><span>Present</span><h3 id="statPresent">0</h3></div>
         </div>
-
-        <div class="stat-card">
-            <div class="stat-icon red">
-                <i class="bi bi-person-x"></i>
-            </div>
-            <div>
-                <span>Absent</span>
-                <h3 id="absentCount">0</h3>
-            </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon red"><i class="bi bi-person-x"></i></div>
+            <div><span>Absent</span><h3 id="statAbsent">0</h3></div>
         </div>
-
-        <div class="stat-card">
-            <div class="stat-icon green">
-                <i class="bi bi-check-circle"></i>
-            </div>
-            <div>
-                <span>Matched</span>
-                <h3 id="matchedCount">0</h3>
-            </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon green"><i class="bi bi-person-bounding-box"></i></div>
+            <div><span>Face Matched</span><h3 id="statMatched">0</h3></div>
         </div>
-
-        <div class="stat-card">
-            <div class="stat-icon orange">
-                <i class="bi bi-exclamation-circle"></i>
-            </div>
-            <div>
-                <span>Mismatched</span>
-                <h3 id="mismatchedCount">0</h3>
-            </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon orange"><i class="bi bi-exclamation-triangle"></i></div>
+            <div><span>Mismatched</span><h3 id="statMismatched">0</h3></div>
         </div>
-
     </div>
 
-    <!-- Filters -->
-    <div class="attendance-card">
-
-        <div class="filter-heading">
+    <div class="crud-card">
+        <div class="crud-card-heading">
             <div>
                 <h5>Attendance Details</h5>
-                <p>Filter and view synchronized attendance records.</p>
+                <p>Filter by exam, slot, venue, attendance or face match.</p>
             </div>
+            <span class="crud-count" id="recordCount">0 records</span>
         </div>
 
-        <div class="filter-grid">
-
-            <div class="filter-item">
-                <label>Exam</label>
+        <!-- Filters -->
+        <div class="crud-filters att-filters">
+            <div class="filter-group">
+                <label for="examFilter">Exam</label>
                 <select id="examFilter" class="form-select">
                     <option value="">All Exams</option>
                 </select>
             </div>
-
-            <div class="filter-item">
-                <label>Exam Slot</label>
-                <select id="slotFilter" class="form-select" disabled>
-                    <option value="">All Slots</option>
+            <div class="filter-group">
+                <label for="dateFilter">Date</label>
+                <select id="dateFilter" class="form-select" disabled>
+                    <option value="">Select Exam First</option>
                 </select>
             </div>
-
-            <div class="filter-item">
-                <label>Venue</label>
+            <div class="filter-group">
+                <label for="slotFilter">Slot</label>
+                <select id="slotFilter" class="form-select" disabled>
+                    <option value="">Select Date First</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="venueFilter">Venue</label>
                 <select id="venueFilter" class="form-select">
                     <option value="">All Venues</option>
                 </select>
             </div>
-
-            <div class="filter-item">
-                <label>Attendance</label>
+            <div class="filter-group">
+                <label for="attendanceFilter">Attendance</label>
                 <select id="attendanceFilter" class="form-select">
-                    <option value="">All Statuses</option>
+                    <option value="">All</option>
                     <option value="PRESENT">Present</option>
                     <option value="ABSENT">Absent</option>
                 </select>
             </div>
-
-            <div class="filter-item">
-                <label>Face Match</label>
+            <div class="filter-group">
+                <label for="matchFilter">Face Match</label>
                 <select id="matchFilter" class="form-select">
-                    <option value="">All Results</option>
+                    <option value="">All</option>
                     <option value="MATCHED">Matched</option>
                     <option value="MISMATCH">Mismatched</option>
+                    <option value="PENDING">Pending</option>
                 </select>
             </div>
-
             <div class="filter-actions">
-                <button type="button" id="applyFilters" class="apply-btn">
-                    <i class="bi bi-funnel"></i> Apply
-                </button>
-
-                <button type="button" id="resetFilters" class="reset-btn">
-                    Reset
+                <button type="button" class="btn btn-primary att-reset-btn" id="resetFilters">
+                    <i class="bi bi-arrow-counterclockwise"></i> Reset
                 </button>
             </div>
-
         </div>
 
         <!-- Search -->
-        <div class="table-toolbar">
-            <div class="search-box">
+        <div class="crud-search-row">
+            <div class="crud-search">
                 <i class="bi bi-search"></i>
-                <input
-                    type="text"
-                    id="tableSearch"
-                    placeholder="Search register number, candidate or invigilator..."
-                >
+                <input type="text" id="tableSearch"
+                       placeholder="Search register number, candidate, invigilator or device..." autocomplete="off">
             </div>
-
-            <span id="recordCount" class="record-count">0 records</span>
+            <span class="crud-search-count" id="searchCount">0 records</span>
         </div>
 
         <!-- Table -->
-        <div class="table-responsive">
-            <table class="table attendance-table">
+        <div class="table-responsive crud-table-wrapper">
+            <table class="table crud-table att-table" id="attendanceTable">
                 <thead>
                     <tr>
-                        <th>#</th>
-                        <th>Register Number</th>
-                        <th>Candidate</th>
-                        <th>Exam</th>
-                        <th>Slot</th>
-                        <th>Venue</th>
-                        <th>Invigilator</th>
-                        <th>Attendance</th>
-                        <th>Face Match</th>
-                        <th>Verified At</th>
-                        <th>Synced At</th>
-                        <th>Device ID</th>
+                        <th>S.no</th>
+                        <th><button type="button" class="sort-btn" data-sort="candidate_name">Candidate <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="exam_name">Exam &amp; Slot <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="venue_name">Venue <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="invigilator_name">Invigilator <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="attendance_status">Attendance <i class="bi bi-arrow-down-up"></i></button></th>
+                        <!-- <th><button type="button" class="sort-btn" data-sort="match_status">Method <i class="bi bi-arrow-down-up"></i></button></th> -->
+                         <th><button type="button" class="sort-btn" data-sort="match_status">Method <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="verified_at">Verified At <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="synced_at">Synced At <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="device_id">Device ID <i class="bi bi-arrow-down-up"></i></button></th>
                     </tr>
                 </thead>
-
                 <tbody id="attendanceTableBody">
-                    <tr>
-                        <td colspan="11" class="empty-state">
-                            Loading attendance records...
-                        </td>
-                    </tr>
+                    <tr><td colspan="10" class="crud-empty">Loading attendance records...</td></tr>
                 </tbody>
             </table>
         </div>
 
-        <div id="attendanceMessage" class="attendance-message" style="display:none;"></div>
-
+        <!-- Pagination -->
+        <div class="crud-pagination">
+            <div class="pagination-info">
+                Showing <strong id="paginationStart">0</strong> -
+                <strong id="paginationEnd">0</strong> of
+                <strong id="paginationTotal">0</strong> records
+            </div>
+            <div class="pagination-controls">
+                <select id="pageSize" class="form-select" aria-label="Rows per page">
+                    <option value="10" selected>10 / page</option>
+                    <option value="25">25 / page</option>
+                    <option value="50">50 / page</option>
+                    <option value="100">100 / page</option>
+                </select>
+                <button type="button" id="previousPage" class="pagination-btn" aria-label="Previous page">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+                <div id="pageNumbers" class="page-numbers"></div>
+                <button type="button" id="nextPage" class="pagination-btn" aria-label="Next page">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            </div>
+        </div>
     </div>
-
 </div>
+
+<div id="crudToastContainer" class="crud-toast-container" aria-live="polite"></div>
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/attendence.js' %}"></script>
+<script src="{% static 'js/crud_common.js' %}?v=20261204y"></script>
+<script src="{% static 'js/assignment_rules.js' %}?v=20261204y"></script>
+<script src="{% static 'js/attendence.js' %}?v=20261204y"></script>
 {% endblock %}

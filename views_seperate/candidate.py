@@ -114,6 +114,7 @@ def get_invigilator_candidates(request):
 
         if not release:
             result.append({
+                "assignment_id": assignment.id,
                 "exam_id": exam.id,
                 "exam_name": exam.exam_name,
                 "slot_id": slot.id,

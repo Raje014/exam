@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Invigilators{% endblock %}
+{% block breadcrumb %}Invigilators{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/pages/crud.css' %}?v=20261204x">
+<link rel="stylesheet" href="{% static 'css/pages/invigilator.css' %}?v=20261204x">
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+
+    <!-- Page heading -->
+    <div class="crud-page-heading">
+        <div>
+            <h2>Invigilator Management</h2>
+            <p>Register invigilators and map them to a venue for each exam slot.</p>
+        </div>
+
+        <div class="crud-header-actions">
+            <button type="button" class="btn btn-outline-primary" id="openBulkUploadBtn">
+                <i class="bi bi-upload"></i> Bulk Upload
+            </button>
+            <button type="button" class="btn btn-primary" id="addInvigilatorBtn">
+                <i class="bi bi-plus-lg"></i> New Invigilator
+            </button>
+        </div>
+    </div>
+
+    <!-- Statistics -->
+    <div class="crud-stats">
+        <div class="crud-stat-card">
+            <div class="stat-icon blue"><i class="bi bi-people"></i></div>
+            <div><span>Total Invigilators</span><h3 id="statTotal">0</h3></div>
+        </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon green"><i class="bi bi-person-check"></i></div>
+            <div><span>Active</span><h3 id="statActive">0</h3></div>
+        </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon purple"><i class="bi bi-diagram-3"></i></div>
+            <div><span>Active Mappings</span><h3 id="statMappings">0</h3></div>
+        </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon orange"><i class="bi bi-calendar-day"></i></div>
+            <div><span>On Duty Today</span><h3 id="statToday">0</h3></div>
+        </div>
+    </div>
+
+    <div class="crud-card">
+
+        <!-- Tabs -->
+        <div class="inv-tabs" role="tablist">
+            <button type="button" class="inv-tab active" data-tab="list" role="tab">
+                <i class="bi bi-people"></i> Invigilators <span id="listTabCount">0</span>
+            </button>
+            <button type="button" class="inv-tab" data-tab="mapping" role="tab">
+                <i class="bi bi-diagram-3"></i> Invigilator Mapping
+            </button>
+        </div>
+
+        <!-- ============ TAB 1: INVIGILATOR LIST ============ -->
+        <section id="listPanel">
+            <div class="crud-filters inv-filters">
+                <div class="filter-group">
+                    <label for="statusFilter">Status</label>
+                    <select id="statusFilter" class="form-select">
+                        <option value="">All Statuses</option>
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label for="mappingFilter">Mapping</label>
+                    <select id="mappingFilter" class="form-select">
+                        <option value="">All</option>
+                        <option value="mapped">Has active mappings</option>
+                        <option value="unmapped">Not mapped</option>
+                    </select>
+                </div>
+                <div class="filter-actions">
+                    <button type="button" class="btn btn-light" id="resetFilters">
+                        <i class="bi bi-arrow-counterclockwise"></i> Reset
+                    </button>
+                </div>
+            </div>
+
+            <div class="crud-search-row">
+                <div class="crud-search">
+                    <i class="bi bi-search"></i>
+                    <input type="text" id="invigilatorSearch"
+                           placeholder="Search name, invigilator ID or phone..." autocomplete="off">
+                </div>
+                <span class="crud-search-count" id="searchCount">0 records</span>
+            </div>
+
+            <div class="table-responsive crud-table-wrapper">
+                <table class="table crud-table" id="invigilatorTable">
+                    <thead>
+                        <tr>
+                            <th>S.no</th>
+                            <th><button type="button" class="sort-btn" data-sort="invigilator_id">Invigilator ID <i class="bi bi-arrow-down-up"></i></button></th>
+                            <th><button type="button" class="sort-btn" data-sort="name">Name <i class="bi bi-arrow-down-up"></i></button></th>
+                            <th><button type="button" class="sort-btn" data-sort="phone_number">Phone <i class="bi bi-arrow-down-up"></i></button></th>
+                            <th><button type="button" class="sort-btn" data-sort="mappings">Mappings <i class="bi bi-arrow-down-up"></i></button></th>
+                            <th><button type="button" class="sort-btn" data-sort="is_active">Status <i class="bi bi-arrow-down-up"></i></button></th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="invigilatorTableBody">
+                        <tr><td colspan="7" class="crud-empty">Loading invigilators...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="crud-pagination">
+                <div class="pagination-info">
+                    Showing <strong id="paginationStart">0</strong> -
+                    <strong id="paginationEnd">0</strong> of
+                    <strong id="paginationTotal">0</strong> invigilators
+                </div>
+                <div class="pagination-controls">
+                    <select id="pageSize" class="form-select" aria-label="Rows per page">
+                        <option value="10" selected>10 / page</option>
+                        <option value="25">25 / page</option>
+                        <option value="50">50 / page</option>
+                        <option value="100">100 / page</option>
+                    </select>
+                    <button type="button" id="previousPage" class="pagination-btn" aria-label="Previous page">
+                        <i class="bi bi-chevron-left"></i>
+                    </button>
+                    <div id="pageNumbers" class="page-numbers"></div>
+                    <button type="button" id="nextPage" class="pagination-btn" aria-label="Next page">
+                        <i class="bi bi-chevron-right"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ TAB 2: MAPPING ============ -->
+        <section id="mappingPanel" hidden>
+            <div class="map-layout">
+
+                <!-- Left: choose session -->
+                <div class="map-panel">
+                    <div class="map-panel-title">
+                        <span class="bulk-step-number">1</span>
+                        <div>
+                            <strong>Choose exam session</strong>
+                            <small>Pick the slot and the venue to staff.</small>
+                        </div>
+                    </div>
+
+                    <div class="form-group mb-3">
+                        <label for="mapExam">Exam <span>*</span></label>
+                        <select id="mapExam" class="form-select">
+                            <option value="">Select Exam</option>
+                        </select>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label for="mapDate">Date <span>*</span></label>
+                        <select id="mapDate" class="form-select" disabled>
+                            <option value="">Select Exam First</option>
+                        </select>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label for="mapSlot">Exam Slot <span>*</span></label>
+                        <select id="mapSlot" class="form-select" disabled>
+                            <option value="">Select Date First</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="mapVenue">Venue <span>*</span></label>
+                        <select id="mapVenue" class="form-select">
+                            <option value="">Select Venue</option>
+                        </select>
+                    </div>
+
+                    {% comment %}
+                    "Mapped to this venue" list — hidden for now. Remove this comment tag to show it again.
+                    <div class="map-current" id="mapCurrent" hidden>
+                        <div class="map-current-head">
+                            <strong>Mapped to this venue</strong>
+                            <span class="crud-count" id="mapCurrentCount">0</span>
+                        </div>
+                        <ul class="map-current-list" id="mapCurrentList"></ul>
+                    </div>
+                    {% endcomment %}
+
+                    <a href="{% url 'invigilator-assignments' %}" class="map-all-link">
+                        View all assignments <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+
+                <!-- Right: pick invigilators -->
+                <div class="map-panel">
+                    <div class="map-panel-title">
+                        <span class="bulk-step-number">2</span>
+                        <div>
+                            <strong>Select invigilators</strong>
+                            <small id="mapPickerHint">Choose a slot and venue first.</small>
+                        </div>
+                    </div>
+
+                    <div class="map-picker-tools">
+                        <div class="crud-search">
+                            <i class="bi bi-search"></i>
+                            <input type="text" id="mapSearch" placeholder="Search name, ID or phone..." autocomplete="off">
+                        </div>
+                        <div class="form-check form-switch map-available-switch">
+                            <input class="form-check-input" type="checkbox" role="switch" id="mapAvailableOnly" checked>
+                            <label class="form-check-label" for="mapAvailableOnly">Available only</label>
+                        </div>
+                    </div>
+
+                    <div class="map-select-all" id="mapSelectAllRow" hidden>
+                        <label class="form-check">
+                            <input type="checkbox" class="form-check-input" id="mapSelectAll">
+                            <span class="form-check-label">Select all available</span>
+                        </label>
+                        <span id="mapListCount"></span>
+                    </div>
+
+                    <ul class="map-picker-list" id="mapPickerList">
+                        <li class="map-picker-empty"><i class="bi bi-diagram-3"></i>Choose an exam slot and venue to see invigilators.</li>
+                    </ul>
+
+                    <div class="map-actions">
+                        <span id="mapSelectedCount">0 selected</span>
+                        <button type="button" class="btn btn-primary" id="mapAssignBtn" disabled>
+                            <i class="bi bi-person-plus"></i> Assign
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+
+<!-- Add / Edit Invigilator Modal -->
+<div class="modal fade" id="invigilatorModal" tabindex="-1" aria-labelledby="invigilatorModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content crud-modal-content">
+            <form id="invigilatorForm" novalidate>
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title" id="invigilatorModalTitle">New Invigilator</h5>
+                        <p class="text-muted small mb-0">Enter the invigilator details below.</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div id="invigilatorFormAlert" class="crud-form-alert" hidden></div>
+                    <input type="hidden" id="invigilatorId">
+
+                    <div class="form-group mb-3">
+                        <label for="invigilatorCode">Invigilator ID <span>*</span></label>
+                        <input type="text" id="invigilatorCode" class="form-control"
+                               placeholder="e.g. INV0001" maxlength="12" autocomplete="off">
+                        <small id="invigilatorCodeError" class="crud-field-error"></small>
+                        <small class="crud-form-hint">Used as the login username in the mobile app. Max 12 characters.</small>
+                    </div>
+
+                    <div class="form-group mb-3">
+                        <label for="invigilatorName">Name <span>*</span></label>
+                        <input type="text" id="invigilatorName" class="form-control"
+                               placeholder="Enter full name" maxlength="100">
+                        <small id="invigilatorNameError" class="crud-field-error"></small>
+                    </div>
+
+                    <div class="form-group mb-3">
+                        <label for="invigilatorPhone">Phone Number <span>*</span></label>
+                        <input type="tel" id="invigilatorPhone" class="form-control"
+                               placeholder="10-digit mobile number" maxlength="10" inputmode="numeric">
+                        <small id="invigilatorPhoneError" class="crud-field-error"></small>
+                        <small class="crud-form-hint" id="invigilatorPasswordHint">
+                            The phone number is used as the initial login password for the mobile app.
+                        </small>
+                    </div>
+
+                    <div class="form-check form-switch inv-active-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" id="invigilatorActive" checked>
+                        <label class="form-check-label" for="invigilatorActive">Invigilator is active</label>
+                    </div>
+                    <small id="invigilatorActiveHint" class="crud-form-hint" hidden></small>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="saveInvigilatorBtn">
+                        <i class="bi bi-check-lg"></i> Save Invigilator
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteInvigilatorModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered delete-modal-dialog">
+        <div class="modal-content delete-modal-content">
+            <div class="delete-modal-close">
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="delete-modal-body">
+                <div class="delete-warning-icon"><i class="bi bi-trash3"></i></div>
+                <h6>Are you sure you want to delete <b id="deleteInvigilatorName">this invigilator</b>?</h6>
+                <p id="deleteInvigilatorWarning"></p>
+                <div id="deleteInvigilatorBlocked" class="delete-blocked"></div>
+            </div>
+            <div class="delete-modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteInvigilatorBtn">
+                    <i class="bi bi-trash3"></i> Delete Invigilator
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% include "partials/bulk_upload_modal.html" with bulk_title="Bulk Upload Invigilators" bulk_subtitle="Register many invigilators at once from an Excel file." %}
+
+<div id="crudToastContainer" class="crud-toast-container" aria-live="polite"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="{% static 'js/crud_common.js' %}?v=20261204x"></script>
+<script src="{% static 'js/bulk_upload.js' %}?v=20261204x"></script>
+<script src="{% static 'js/assignment_rules.js' %}?v=20261204x"></script>
+<script src="{% static 'js/invigilator.js' %}?v=20261204x"></script>
+{% endblock %}

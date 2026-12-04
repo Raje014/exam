@@ -43,6 +43,9 @@ class InvigilatorJWTAuthentication(BaseAuthentication):
 
         return (invigilator, token)
 
+    def authenticate_header(self, request):
+        return "Bearer"
+
 
 class IsInvigilatorAuthenticated(BasePermission):
 

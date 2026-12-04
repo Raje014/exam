@@ -1,0 +1,234 @@
+/* Invigilator assignment page specific styles (shared styles live in crud.css) */
+
+.assign-banner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    margin-bottom: 22px;
+    background: #f2f7ff;
+    border: 1px solid #dbe8ff;
+    border-radius: 12px;
+}
+
+.assign-banner-icon {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 10px;
+    background: #e1edff;
+    color: #2878df;
+    font-size: 19px;
+}
+
+.assign-banner-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.assign-banner-text strong {
+    display: block;
+    color: #202b3c;
+    font-size: 14px;
+}
+
+.assign-banner-text span {
+    color: #6b7686;
+    font-size: 12px;
+}
+
+.assign-banner .btn {
+    font-size: 12px;
+    border-radius: 7px;
+    white-space: nowrap;
+}
+
+/* Table cells */
+.assign-inv-cell,
+.assign-slot-cell,
+.assign-venue-cell {
+    line-height: 1.35;
+}
+
+.assign-inv-cell strong {
+    display: block;
+    color: #293548;
+    font-weight: 600;
+}
+
+.assign-inv-cell small,
+.assign-slot-cell small,
+.assign-venue-cell small {
+    display: block;
+    color: #98a2b3;
+    font-size: 11px;
+}
+
+.assign-slot-cell div {
+    color: #344054;
+}
+
+.assign-row-inactive td {
+    opacity: 0.6;
+}
+
+.assign-row-inactive td:last-child,
+.assign-row-inactive td:nth-child(9) {
+    opacity: 1;
+}
+
+/* Status toggle in the table */
+.assign-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+}
+
+.assign-toggle .form-check-input {
+    margin: 0;
+    width: 2.2em;
+    height: 1.15em;
+    cursor: pointer;
+}
+
+/* Edit modal */
+.assign-person {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    margin-bottom: 18px;
+    border-radius: 10px;
+    background: #f7f9fc;
+}
+
+.assign-person-avatar {
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: #edf5ff;
+    color: #2878df;
+    font-weight: 700;
+}
+
+.assign-person strong {
+    display: block;
+    color: #202b3c;
+    font-size: 14px;
+}
+
+.assign-person small {
+    color: #8a94a3;
+    font-size: 12px;
+}
+
+.assign-active-switch {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid #e7ebf1;
+    border-radius: 8px;
+    background: #fafbfd;
+}
+
+.assign-active-switch .form-check-input {
+    margin: 0;
+    width: 2.4em;
+    height: 1.25em;
+    cursor: pointer;
+}
+
+.assign-active-switch .form-check-label {
+    font-size: 13px;
+    color: #344054;
+    cursor: pointer;
+}
+
+@media (max-width: 650px) {
+    .assign-banner {
+        flex-wrap: wrap;
+    }
+}
+
+/* 11 columns: tighter cells so it fits a laptop screen without scrolling */
+#assignmentTable thead th,
+#assignmentTable tbody td {
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
+#assignmentTable .crud-action {
+    margin-left: 3px;
+}
+
+.assign-schedule {
+    margin-top: 3px;
+    padding: 1px 8px;
+    font-size: 10px;
+}
+
+.assign-status {
+    font-size: 12px;
+    font-weight: 600;
+    color: #8a94a3;
+}
+
+.assign-status.on {
+    color: #218653;
+}
+
+/* Let text columns wrap so Actions stays on screen; IDs, phones and times stay on one line */
+#assignmentTable tbody td {
+    white-space: normal;
+}
+
+#assignmentTable tbody td.cell-code,
+#assignmentTable tbody td:nth-child(4),
+#assignmentTable .assign-slot-cell small,
+#assignmentTable tbody td:last-child {
+    white-space: nowrap;
+}
+
+#assignmentTable thead th .sort-btn {
+    gap: 4px;
+}
+
+/* Date on one line; exam wraps at most once */
+#assignmentTable tbody td:nth-child(6) {
+    white-space: nowrap;
+}
+
+#assignmentTable tbody td:nth-child(5) {
+    min-width: 110px;
+}
+
+/* Status: switch with the label underneath (narrower column) */
+#assignmentTable .assign-toggle {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+}
+
+#assignmentTable .assign-status {
+    font-size: 11px;
+}
+
+#assignmentTable thead th,
+#assignmentTable tbody td {
+    padding-left: 6px;
+    padding-right: 6px;
+}
+
+#assignmentTable .crud-action {
+    margin-left: 2px;
+}

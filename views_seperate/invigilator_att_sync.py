@@ -4,15 +4,16 @@ from rest_framework.decorators import (
     authentication_classes,
     permission_classes,
 )
-from backend.permission import IsInvigilatorAuthenticated
-from rest_framework.authentication import SessionAuthentication
+from backend.authentication import (
+    InvigilatorJWTAuthentication,
+    IsInvigilatorAuthenticated
+)
+
 from rest_framework.response import Response
 from rest_framework import status
 
 from django.db import transaction
 from django.utils import timezone
-
-from backend.authentication import InvigilatorJWTAuthentication
 from backend.models import *
 
 

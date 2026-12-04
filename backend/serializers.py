@@ -114,7 +114,12 @@ class InvigilatorSerializer(serializers.ModelSerializer):
     class Meta:
         model = Invigilator
         fields = "__all__"
-        read_only_fields = ("invigilator_id", "password")
+        # read_only_fields = ("invigilator_id", "password")   # use this when IDs are auto-generated
+        read_only_fields = ("password",)
+        # Invigilator ID is entered manually (auto-generation is disabled in the model).
+        extra_kwargs = {
+            "invigilator_id": {"required": True, "allow_null": False, "allow_blank": False},
+        }
 
     def create(self, validated_data):
         # Initial password is the registered phone number.

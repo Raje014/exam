@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Exam Slot Management{% endblock %}
+{% block breadcrumb %}Exam Slots{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/pages/crud.css' %}?v=20261204x">
+<link rel="stylesheet" href="{% static 'css/pages/exam_slot.css' %}?v=20261204x">
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+
+    <!-- Page heading -->
+    <div class="crud-page-heading">
+        <div>
+            <h2>Exam Slot Management</h2>
+            <p>Schedule the date and session timings for each exam.</p>
+        </div>
+
+        <div class="crud-header-actions">
+            <button type="button" class="btn btn-outline-primary" id="openBulkUploadBtn">
+                <i class="bi bi-upload"></i> Bulk Upload
+            </button>
+            <button type="button" class="btn btn-primary" id="addSlotBtn">
+                <i class="bi bi-plus-lg"></i> New Slot
+            </button>
+        </div>
+    </div>
+
+    <!-- Selected exam banner (shown when arriving from the exam page) -->
+    <div id="examContextBanner" class="slot-exam-banner" hidden>
+        <div class="slot-exam-banner-icon"><i class="bi bi-journal-text"></i></div>
+        <div class="slot-exam-banner-text">
+            <strong id="bannerExamName"></strong>
+            <span id="bannerExamMeta"></span>
+        </div>
+        <button type="button" class="btn btn-sm btn-light" id="clearExamContext">
+            <i class="bi bi-x-lg"></i> Show all exams
+        </button>
+    </div>
+
+    <!-- Statistics -->
+    <div class="crud-stats">
+        <div class="crud-stat-card">
+            <div class="stat-icon blue"><i class="bi bi-calendar-event"></i></div>
+            <div><span>Total Slots</span><h3 id="statTotal">0</h3></div>
+        </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon orange"><i class="bi bi-calendar-day"></i></div>
+            <div><span>Today</span><h3 id="statToday">0</h3></div>
+        </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon green"><i class="bi bi-calendar-plus"></i></div>
+            <div><span>Upcoming</span><h3 id="statUpcoming">0</h3></div>
+        </div>
+        <div class="crud-stat-card">
+            <div class="stat-icon purple"><i class="bi bi-journal-text"></i></div>
+            <div><span>Exams Scheduled</span><h3 id="statExams">0</h3></div>
+        </div>
+    </div>
+
+    <!-- Slot list -->
+    <div class="crud-card">
+
+        <div class="crud-card-heading">
+            <div>
+                <h5>Slot Details</h5>
+                <p>View and manage exam sessions.</p>
+            </div>
+            <span class="crud-count" id="slotCount">0 slots</span>
+        </div>
+
+        <!-- Filters -->
+        <div class="crud-filters">
+            <div class="filter-group">
+                <label for="examFilter">Exam</label>
+                <select id="examFilter" class="form-select">
+                    <option value="">All Exams</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="dateFilter">Date</label>
+                <select id="dateFilter" class="form-select">
+                    <option value="">All Dates</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="statusFilter">Status</label>
+                <select id="statusFilter" class="form-select">
+                    <option value="">All</option>
+                    <option value="today">Today</option>
+                    <option value="upcoming">Upcoming</option>
+                    <option value="completed">Completed</option>
+                </select>
+            </div>
+
+            <div class="filter-actions">
+                <button type="button" class="btn btn-light" id="resetFilters">
+                    <i class="bi bi-arrow-counterclockwise"></i> Reset
+                </button>
+            </div>
+        </div>
+
+        <!-- Search -->
+        <div class="crud-search-row">
+            <div class="crud-search">
+                <i class="bi bi-search"></i>
+                <input type="text" id="slotSearch"
+                       placeholder="Search exam, slot name or date..." autocomplete="off">
+            </div>
+            <span class="crud-search-count" id="searchCount">0 records</span>
+        </div>
+
+        <!-- Table -->
+        <div class="table-responsive crud-table-wrapper">
+            <table class="table crud-table" id="slotTable">
+                <thead>
+                    <tr>
+                        <th>S.no</th>
+                        <th><button type="button" class="sort-btn" data-sort="exam">Exam <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="date">Date <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="slot_name">Slot <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="start_time">Start <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="end_time">End <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="duration">Duration <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="status">Status <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="slotTableBody">
+                    <tr><td colspan="9" class="crud-empty">Loading slots...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        <div class="crud-pagination">
+            <div class="pagination-info">
+                Showing <strong id="paginationStart">0</strong> -
+                <strong id="paginationEnd">0</strong> of
+                <strong id="paginationTotal">0</strong> slots
+            </div>
+
+            <div class="pagination-controls">
+                <select id="pageSize" class="form-select" aria-label="Rows per page">
+                    <option value="10" selected>10 / page</option>
+                    <option value="25">25 / page</option>
+                    <option value="50">50 / page</option>
+                    <option value="100">100 / page</option>
+                </select>
+                <button type="button" id="previousPage" class="pagination-btn" aria-label="Previous page">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+                <div id="pageNumbers" class="page-numbers"></div>
+                <button type="button" id="nextPage" class="pagination-btn" aria-label="Next page">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- Add / Edit Slot Modal -->
+<div class="modal fade" id="slotModal" tabindex="-1" aria-labelledby="slotModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content crud-modal-content">
+            <form id="slotForm" novalidate>
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title" id="slotModalTitle">New Slot</h5>
+                        <p class="text-muted small mb-0">Enter the slot details below.</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div id="slotFormAlert" class="crud-form-alert" hidden></div>
+                    <input type="hidden" id="slotId">
+
+                    <div class="form-group mb-3">
+                        <label for="slotExam">Exam <span>*</span></label>
+                        <select id="slotExam" class="form-select" required>
+                            <option value="">Select Exam</option>
+                        </select>
+                        <small id="slotExamError" class="crud-field-error"></small>
+                        <small id="slotExamRange" class="crud-form-hint"></small>
+                    </div>
+
+                    <div class="crud-form-row mb-3">
+                        <div class="form-group">
+                            <label for="slotDate">Date <span>*</span></label>
+                            <select id="slotDate" class="form-select" required disabled>
+                                <option value="">Select Exam First</option>
+                            </select>
+                            <small id="slotDateError" class="crud-field-error"></small>
+                        </div>
+                        <div class="form-group">
+                            <label for="slotName">Slot Name <span>*</span></label>
+                            <input type="text" id="slotName" class="form-control" list="slotNameOptions"
+                                   placeholder="e.g. Forenoon" maxlength="20" required>
+                            <datalist id="slotNameOptions">
+                                <option value="Forenoon"></option>
+                                <option value="Afternoon"></option>
+                                <option value="Evening"></option>
+                            </datalist>
+                            <small id="slotNameError" class="crud-field-error"></small>
+                        </div>
+                    </div>
+
+                    <div class="crud-form-row">
+                        <div class="form-group">
+                            <label for="slotStart">Start Time <span>*</span></label>
+                            <input type="time" id="slotStart" class="form-control" required>
+                            <small id="slotStartError" class="crud-field-error"></small>
+                        </div>
+                        <div class="form-group">
+                            <label for="slotEnd">End Time <span>*</span></label>
+                            <input type="time" id="slotEnd" class="form-control" required>
+                            <small id="slotEndError" class="crud-field-error"></small>
+                        </div>
+                    </div>
+                    <small id="slotDurationHint" class="crud-form-hint"></small>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="saveSlotBtn">
+                        <i class="bi bi-check-lg"></i> Save Slot
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteSlotModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered delete-modal-dialog">
+        <div class="modal-content delete-modal-content">
+            <div class="delete-modal-close">
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="delete-modal-body">
+                <div class="delete-warning-icon"><i class="bi bi-trash3"></i></div>
+                <h6>Are you sure you want to delete <b id="deleteSlotName">this slot</b>?</h6>
+                <div id="deleteSlotBlocked" class="delete-blocked"></div>
+            </div>
+            <div class="delete-modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteSlotBtn">
+                    <i class="bi bi-trash3"></i> Delete Slot
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% include "partials/bulk_upload_modal.html" with bulk_title="Bulk Upload Exam Slots" bulk_subtitle="Create many slots at once from an Excel file." %}
+
+<div id="crudToastContainer" class="crud-toast-container" aria-live="polite"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="{% static 'js/crud_common.js' %}?v=20261204x"></script>
+<script src="{% static 'js/bulk_upload.js' %}?v=20261204x"></script>
+<script src="{% static 'js/exam_slot.js' %}?v=20261204x"></script>
+{% endblock %}

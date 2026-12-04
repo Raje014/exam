@@ -1,0 +1,59 @@
+/* Exam page specific styles (shared styles live in crud.css) */
+
+.exam-name-cell {
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.exam-duration {
+    display: block;
+    color: #98a2b3;
+    font-size: 11px;
+    margin-top: 2px;
+}
+
+.exam-slot-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: #f3f6fa;
+    color: #344054;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.exam-slot-link:hover {
+    background: #edf5ff;
+    color: #1579f6;
+}
+
+.exam-slot-link.empty {
+    color: #c77a17;
+    background: #fff4e8;
+}
+
+.exam-active-switch {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid #e7ebf1;
+    border-radius: 8px;
+    background: #fafbfd;
+}
+
+.exam-active-switch .form-check-input {
+    margin: 0;
+    width: 2.4em;
+    height: 1.25em;
+    cursor: pointer;
+}
+
+.exam-active-switch .form-check-label {
+    font-size: 13px;
+    color: #344054;
+    cursor: pointer;
+}
