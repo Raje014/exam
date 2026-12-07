@@ -1,35 +1,30 @@
-from django.urls import path, include
+from django.urls import include, path
 from rest_framework.routers import DefaultRouter
-from .views import *
-from views_seperate.init import *
+
+from . import views
 
 router = DefaultRouter()
-router.register("exams", ExamViewSet, basename="exam")
-router.register("exam-slots", ExamSlotViewSet, basename="exam-slot")
-router.register("states", StateViewSet, basename="state")
-router.register("districts", DistrictViewSet, basename="district")
-router.register("cities", CityViewSet, basename="city")
-router.register("venues", VenueViewSet, basename="venue")
-router.register("invigilators", InvigilatorViewSet, basename="invigilator")
-router.register("invigilator-assignments",InvigilatorAssignmentViewSet,basename="invigilator-assignment")
-router.register("candidates", CandidateViewSet, basename="candidate")
-
+router.register("exams", views.ExamViewSet, basename="exam")
+router.register("exam-slots", views.ExamSlotViewSet, basename="exam-slot")
+router.register("venues", views.VenueViewSet, basename="venue")
+router.register("candidates", views.CandidateViewSet, basename="candidate")
+router.register("invigilators", views.InvigilatorViewSet, basename="invigilator")
+router.register("invigilator-assignments", views.InvigilatorAssignmentViewSet, basename="invigilator-assignment")
 
 urlpatterns = [
-    # login api
-    path("invigilator/login/", invigilator_login),
-    path("invigilator/verify-otp/", verify_otp),
+    # ---- admin: Excel import ----
+    path("import/candidates/", views.upload_candidates, name="import-candidates"),
+    path("import/invigilators/", views.upload_invigilators, name="import-invigilators"),
+    path("import/summary/", views.import_summary, name="import-summary"),
 
-    # attence sync api
-    path("attendance/", attendance_list, name="attendance-list"),
-    path("attendance/sync/",AttendanceSyncAPIView.as_view(),name="attendance-sync"),
-    path("invigilator_a_sync/submit-summary/",submit_attendance_summary,name="submit-attendance-summary"),
+    # ---- invigilator app ----
+    path("invigilator/login/", views.invigilator_login, name="invigilator-login"),
+    path("invigilator/me/", views.invigilator_me, name="invigilator-me"),
+    path("invigilator/change-password/", views.invigilator_change_password, name="invigilator-change-password"),
+    path("invigilator/duties/", views.invigilator_duties, name="invigilator-duties"),
+    path("invigilator/duties/<int:assignment_id>/candidates/", views.invigilator_duty_candidates,
+         name="invigilator-duty-candidates"),
 
-    # candidates
-    path("candidates/push/", push_candidates, name="push-candidates"),
-    path("candidate-releases/", candidate_release_list, name="candidate-releases"),
-    path("invigilator/candidates/",get_invigilator_candidates,name="invigilator-candidates"),
-
-    # router login
-    path('', include(router.urls)),
+    # ---- admin: data ----
+    path("", include(router.urls)),
 ]

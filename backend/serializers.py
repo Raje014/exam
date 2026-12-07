@@ -1,7 +1,10 @@
 from rest_framework import serializers
-from .models import *
 
-# exam
+from .models import (
+    Candidate, CandidateAllocation, Exam, ExamSlot, Invigilator, InvigilatorAssignment, Venue,
+)
+
+
 class ExamSerializer(serializers.ModelSerializer):
     class Meta:
         model = Exam
@@ -9,214 +12,149 @@ class ExamSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at"]
 
     def validate(self, data):
-        from_date = data.get(
-            "from_date",
-            self.instance.from_date if self.instance else None
-        )
-        to_date = data.get(
-            "to_date",
-            self.instance.to_date if self.instance else None
-        )
-
-        if from_date and to_date and to_date < from_date:
-            raise serializers.ValidationError(
-                "To date cannot be earlier than from date."
-            )
+        start = data.get("from_date", getattr(self.instance, "from_date", None))
+        end = data.get("to_date", getattr(self.instance, "to_date", None))
+        if start and end and end < start:
+            raise serializers.ValidationError({"to_date": "To date cannot be earlier than from date."})
         return data
 
-# exam slot
+
 class ExamSlotSerializer(serializers.ModelSerializer):
+    exam_code = serializers.CharField(source="exam.exam_code", read_only=True)
+    exam_name = serializers.CharField(source="exam.exam_name", read_only=True)
+
     class Meta:
         model = ExamSlot
-        fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at"]
+        fields = ["id", "exam", "exam_code", "exam_name", "date", "session", "slot",
+                  "start_time", "end_time", "created_at"]
+        read_only_fields = ["id", "created_at"]
 
-    def validate(self, data):
-        exam = data.get(
-            "exam",
-            self.instance.exam if self.instance else None
-        )
-        date = data.get(
-            "date",
-            self.instance.date if self.instance else None
-        )
-        start_time = data.get(
-            "start_time",
-            self.instance.start_time if self.instance else None
-        )
-        end_time = data.get(
-            "end_time",
-            self.instance.end_time if self.instance else None
-        )
 
-        if start_time and end_time and end_time <= start_time:
-            raise serializers.ValidationError(
-                "End time must be after start time."
-            )
-
-        if exam and date and not (exam.from_date <= date <= exam.to_date):
-            raise serializers.ValidationError(
-                "Slot date must be within the exam dates."
-            )
-
-        return data
-
-# locations => state
-class StateSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = State
-        fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at"]
-
-# district
-class DistrictSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = District
-        fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at"]
-
-# city
-class CitySerializer(serializers.ModelSerializer):
-    class Meta:
-        model = City
-        fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at"]
-
-# venue
 class VenueSerializer(serializers.ModelSerializer):
     class Meta:
         model = Venue
         fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at"]
 
-    def validate(self, data):
-        city = data.get(
-            "city",
-            self.instance.city if self.instance else None
-        )
 
-        if city and not city.district.state:
-            raise serializers.ValidationError(
-                "Selected city must belong to a district and state."
-            )
+class AllocationSerializer(serializers.ModelSerializer):
+    venue_name = serializers.CharField(source="venue.venue_name", read_only=True)
+    center_code = serializers.CharField(source="venue.center_code", read_only=True)
+    date = serializers.DateField(source="exam_slot.date", read_only=True)
+    session = serializers.CharField(source="exam_slot.session", read_only=True)
+    slot = serializers.CharField(source="exam_slot.slot", read_only=True)
 
-        return data
+    class Meta:
+        model = CandidateAllocation
+        fields = ["id", "venue", "venue_name", "center_code", "exam_slot", "date", "session", "slot",
+                  "hall_no", "allocated_at"]
 
-# invigilator
-# class InvigilatorSerializer(serializers.ModelSerializer):
-#     class Meta:
-#         model = Invigilator
-#         fields = "__all__"
-#         read_only_fields = ["id", "created_at"]
+
+class CandidateSerializer(serializers.ModelSerializer):
+    exam_code = serializers.CharField(source="exam.exam_code", read_only=True)
+    allocations = AllocationSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Candidate
+        fields = ["id", "exam", "exam_code", "name", "register_number", "application_number",
+                  "father_name", "address", "candidate_photo", "allocations", "created_at"]
+        read_only_fields = fields
+
+
+class CandidatePhotoSerializer(serializers.ModelSerializer):
+    candidate_photo = serializers.ImageField(required=True)
+
+    class Meta:
+        model = Candidate
+        fields = ["id", "register_number", "name", "candidate_photo"]
+        read_only_fields = ["id", "register_number", "name"]
+
 
 class InvigilatorSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source="user.username", read_only=True)
+    last_login = serializers.DateTimeField(source="user.last_login", read_only=True)
+    assignment_count = serializers.IntegerField(source="assignments.count", read_only=True)
 
     class Meta:
         model = Invigilator
-        fields = "__all__"
-        # read_only_fields = ("invigilator_id", "password")   # use this when IDs are auto-generated
-        read_only_fields = ("password",)
-        # Invigilator ID is entered manually (auto-generation is disabled in the model).
-        extra_kwargs = {
-            "invigilator_id": {"required": True, "allow_null": False, "allow_blank": False},
-        }
-
-    def create(self, validated_data):
-        # Initial password is the registered phone number.
-        # Store only its hash.
-        phone_number = validated_data["phone_number"]
-        validated_data["password"] = make_password(phone_number)
-
-        return super().create(validated_data)
-
-# invigilator verify
-class InvigilatorOTPSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = InvigilatorOTP
-        fields = [
-            "id",
-            "invigilator",
-            "phone_number",
-            "created_at",
-            "expires_at",
-            "verified_at",
-            "is_used",
-        ]
+        fields = ["id", "invigilator_id", "name", "phone_number", "username", "is_active",
+                  "last_login", "assignment_count", "created_at"]
         read_only_fields = fields
 
-# invigilator assign
+
 class InvigilatorAssignmentSerializer(serializers.ModelSerializer):
+    invigilator_code = serializers.CharField(source="invigilator.invigilator_id", read_only=True)
+    invigilator_name = serializers.CharField(source="invigilator.name", read_only=True)
+    venue_name = serializers.CharField(source="venue.venue_name", read_only=True)
+    exam_code = serializers.CharField(source="exam_slot.exam.exam_code", read_only=True)
+    date = serializers.DateField(source="exam_slot.date", read_only=True)
+    session = serializers.CharField(source="exam_slot.session", read_only=True)
+
     class Meta:
         model = InvigilatorAssignment
-        fields = "__all__"
-        read_only_fields = ["id", "assigned_at"]
+        fields = ["id", "invigilator", "invigilator_code", "invigilator_name", "venue", "venue_name",
+                  "exam_slot", "exam_code", "date", "session", "hall_no", "is_active", "assigned_at"]
+        read_only_fields = fields
 
-    def validate(self, data):
-        invigilator = data.get(
-            "invigilator",
-            self.instance.invigilator if self.instance else None
-        )
-        venue = data.get(
-            "venue",
-            self.instance.venue if self.instance else None
-        )
 
-        if invigilator and not invigilator.is_active:
-            raise serializers.ValidationError(
-                "Cannot assign an inactive invigilator."
-            )
+# ---- invigilator app ----
 
-        if venue and not venue.is_active:
-            raise serializers.ValidationError(
-                "Cannot assign an inactive venue."
-            )
+class LoginSerializer(serializers.Serializer):
+    username = serializers.CharField(help_text="Invigilator ID")
+    password = serializers.CharField(help_text="Phone number (until changed)")
 
-        return data
 
-# candidate 
-class CandidateSerializer(serializers.ModelSerializer):
+class ChangePasswordSerializer(serializers.Serializer):
+    old_password = serializers.CharField()
+    new_password = serializers.CharField(min_length=6)
+
+
+class AppCandidateSerializer(serializers.ModelSerializer):
+    """Candidate as shown to the invigilator in the app."""
+    candidate_photo = serializers.SerializerMethodField()
+
     class Meta:
         model = Candidate
-        fields = "__all__"
-        read_only_fields = ["id", "created_at"]
+        fields = ["id", "register_number", "application_number", "name", "father_name",
+                  "address", "candidate_photo"]
 
-    def validate(self, data):
-        exam = data.get(
-            "exam",
-            self.instance.exam if self.instance else None
-        )
-        slot = data.get(
-            "slot",
-            self.instance.slot if self.instance else None
-        )
-        venue = data.get(
-            "venue",
-            self.instance.venue if self.instance else None
-        )
-
-        if exam and slot and slot.exam_id != exam.id:
-            raise serializers.ValidationError(
-                "Selected slot does not belong to the selected exam."
-            )
-
-        if venue and not venue.is_active:
-            raise serializers.ValidationError(
-                "Cannot allocate a candidate to an inactive venue."
-            )
-
-        return data
-
-# attendence
-class AttendanceSyncRecordSerializer(serializers.Serializer):
-    device_record_id = serializers.UUIDField()
-    candidate_id = serializers.IntegerField()
-    venue_id = serializers.IntegerField()
-    slot_id = serializers.IntegerField()
-    attendance_status = serializers.ChoiceField(choices=["present", "absent"])
-    match_status = serializers.ChoiceField(choices=["matched", "pending", "not_matched"])
-    verified_at = serializers.DateTimeField()
+    def get_candidate_photo(self, obj):
+        if not obj.candidate_photo:
+            return None
+        request = self.context.get("request")
+        url = obj.candidate_photo.url
+        return request.build_absolute_uri(url) if request else url
 
 
-class AttendanceSyncRequestSerializer(serializers.Serializer):
-    device_id = serializers.CharField(max_length=150, required=False, allow_null=True, allow_blank=True)
-    records = AttendanceSyncRecordSerializer(many=True, allow_empty=False)
+def assignment_payload(assignment):
+    """Duty as shown to the invigilator in the app."""
+    slot = assignment.exam_slot
+    venue = assignment.venue
+    return {
+        "assignment_id": assignment.id,
+        "hall_no": assignment.hall_no,
+        "exam": {
+            "id": slot.exam.id,
+            "exam_code": slot.exam.exam_code,
+            "exam_name": slot.exam.exam_name,
+            "subject": slot.exam.subject,
+        },
+        "slot": {
+            "id": slot.id,
+            "date": slot.date,
+            "session": slot.session,
+            "slot": slot.slot,
+            "start_time": slot.start_time,
+            "end_time": slot.end_time,
+        },
+        "venue": {
+            "id": venue.id,
+            "center_name": venue.center_name,
+            "center_code": venue.center_code,
+            "venue_name": venue.venue_name,
+            "venue_address": venue.venue_address,
+            "venue_landmark": venue.venue_landmark,
+            "venue_pincode": venue.venue_pincode,
+            "venue_phonenumber": venue.venue_phonenumber,
+        },
+    }

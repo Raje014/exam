@@ -198,7 +198,7 @@ def logout_api(request):
 #         "total_invigilators": Invigilator.objects.count(),
 #         "total_candidates": Candidate.objects.count(),
 
-#         "active_assignments": InvigilatorAssignment.objects.filter(
+#         "active_assignments": InvigilatorDuty.objects.filter(
 #             is_active=True
 #         ).count(),
 
@@ -220,132 +220,38 @@ def dashboardPage(request):
 
     today = timezone.localdate()
 
-    # =====================================
-    # OVERALL STATISTICS
-    # =====================================
-
-    total_exams = Exam.objects.count()
-    total_slots = ExamSlot.objects.count()
-    total_venues = Venue.objects.count()
-
-    total_locations = (
-        State.objects.count()
-        + District.objects.count()
-        + City.objects.count()
-    )
-
-    total_invigilators = Invigilator.objects.count()
-    total_candidates = Candidate.objects.count()
-
-    active_assignments = InvigilatorAssignment.objects.filter(
-        is_active=True
-    ).count()
-
-    # =====================================
-    # CURRENT / UPCOMING EXAM
-    # =====================================
-
-    selected_exam = Exam.objects.filter(
-        from_date__lte=today,
-        to_date__gte=today
-    ).order_by("from_date").first()
-
+    # current (or next upcoming) exam
+    selected_exam = Exam.objects.filter(from_date__lte=today, to_date__gte=today).order_by("from_date").first()
     exam_status = "Ongoing"
-
     if not selected_exam:
-
-        selected_exam = Exam.objects.filter(
-            from_date__gt=today
-        ).order_by("from_date").first()
-
+        selected_exam = Exam.objects.filter(from_date__gt=today).order_by("from_date").first()
         exam_status = "Upcoming"
 
     current_exam = None
-
     if selected_exam:
-
-        exam_candidates = Candidate.objects.filter(
-            exam=selected_exam
-        )
-
-        total_exam_candidates = exam_candidates.count()
-
-        total_exam_posts = (
-            exam_candidates
-            .exclude(post__isnull=True)
-            .exclude(post__exact="")
-            .values("post")
-            .distinct()
-            .count()
-        )
-
-        total_exam_venues = (
-            exam_candidates
-            .exclude(venue__isnull=True)
-            .values("venue_id")
-            .distinct()
-            .count()
-        )
-
-        total_exam_slots = ExamSlot.objects.filter(
-            exam=selected_exam
-        ).count()
-
-        total_exam_invigilators = (
-            InvigilatorAssignment.objects.filter(
-                slot__exam=selected_exam,
-                is_active=True
-            )
-            .values("invigilator_id")
-            .distinct()
-            .count()
-        )
-
+        allocations = CandidateAllocation.objects.filter(exam_slot__exam=selected_exam)
         current_exam = {
             "exam": selected_exam,
             "status": exam_status,
-            # "total_posts": total_exam_posts,
-            "total_candidates": total_exam_candidates,
-            "total_venues": total_exam_venues,
-            "total_invigilators": total_exam_invigilators,
-            "total_slots": total_exam_slots,
+            "total_candidates": selected_exam.candidates.count(),
+            "total_venues": allocations.values("venue_id").distinct().count(),
+            "total_invigilators": InvigilatorAssignment.objects.filter(exam_slot__exam=selected_exam)
+                                  .values("invigilator_id").distinct().count(),
+            "total_slots": selected_exam.exam_slots.count(),
         }
-
-    # =====================================
-    # RECENT ATTENDANCE
-    # =====================================
-
-    recent_attendance = (
-        AttendanceVerification.objects
-        .select_related(
-            "candidate",
-            "slot",
-            "slot__exam",
-            "venue",
-            "invigilator"
-        )
-        .order_by("-verified_at", "-id")[:6]
-    )
-
-    # =====================================
-    # DASHBOARD CONTEXT
-    # =====================================
 
     context = {
         "today": today,
-
-        "total_exams": total_exams,
-        "total_slots": total_slots,
-        "total_venues": total_venues,
-        "total_locations": total_locations,
-        "total_invigilators": total_invigilators,
-        "total_candidates": total_candidates,
-        "active_assignments": active_assignments,
-
+        "total_exams": Exam.objects.count(),
+        "total_slots": ExamSlot.objects.count(),
+        "total_venues": Venue.objects.count(),
+        "total_locations": Venue.objects.values("center_code").distinct().count(),
+        "total_invigilators": Invigilator.objects.count(),
+        "total_candidates": Candidate.objects.count(),
+        "active_assignments": InvigilatorAssignment.objects.filter(is_active=True).count(),
         "current_exam": current_exam,
-        "recent_attendance": recent_attendance,
+        "recent_attendance": [],
     }
-
     return render(request, "dashboard.html", context)
 
 
@@ -366,17 +272,7 @@ def locationsPage(request):
 @login_required(login_url="/login/")
 @ensure_csrf_cookie
 def push_candidates_page(request):
-    # Release status per exam slot (read-only), so the page can show Released / Pending.
-    releases = [
-        {
-            "exam": r["exam_id"],
-            "slot": r["slot_id"],
-            "is_released": r["is_released"],
-            "released_at": r["released_at"].isoformat() if r["released_at"] else None,
-        }
-        for r in CandidateRelease.objects.values("exam_id", "slot_id", "is_released", "released_at")
-    ]
-    return render(request, "push_candidate.html", {"releases": releases})
+    return render(request, "push_candidate.html", {"releases": []})
 
 # not found
 @login_required(login_url="/login/")
