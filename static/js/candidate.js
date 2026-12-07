@@ -4,6 +4,7 @@
         clearFieldErrors, showFieldError, mapServerErrors, compareValues,
         updateSortIcons, renderPagination, bindPaginationControls, setBusy, debounce
     } = window.Crud;
+    const Bulk = window.Bulk;
 
     const CANDIDATE_API = "/api/candidates/";
     const EXAM_API = "/api/exams/";
@@ -17,7 +18,6 @@
     const SAVE_LABEL = `<i class="bi bi-check-lg"></i> Save Candidate`;
     const UPDATE_LABEL = `<i class="bi bi-check-lg"></i> Update Candidate`;
     const DELETE_LABEL = `<i class="bi bi-trash3"></i> Delete Candidate`;
-    const UPLOAD_LABEL = `<i class="bi bi-upload"></i> Upload Candidates`;
 
     const FIELD_MAP = {
         name: "candidateName",
@@ -38,13 +38,9 @@
 
     let pendingDeleteId = null;
     let viewingId = null;
-    let bulkRows = [];          // parsed rows from the Excel file
-    let bulkUploading = false;
-
     const view = { page: 1, pageSize: 10, sortField: "", sortDirection: "asc" };
 
     const candidateModal = new bootstrap.Modal($("candidateModal"));
-    const bulkModal = new bootstrap.Modal($("bulkUploadModal"));
     const deleteModal = new bootstrap.Modal($("deleteCandidateModal"));
     const viewModal = new bootstrap.Modal($("candidateViewModal"));
 
@@ -459,11 +455,9 @@
         }
 
         const age = Number(values.age);
-        if (!values.age) fail("candidateAge", "Age is required.");
-        else if (!Number.isInteger(age) || age < 1 || age > 100) fail("candidateAge", "Enter an age from 1 to 100.");
-
-        if (!values.gender) fail("candidateGender", "Select a gender.");
-        if (!values.post) fail("candidatePost", "Post is required.");
+        if (values.age && (!Number.isInteger(age) || age < 1 || age > 100)) {
+            fail("candidateAge", "Enter an age from 1 to 100.");
+        }
         if (!values.exam) fail("candidateExam", "Select an exam.");
         if (values.exam && !$("candidateDate").value) fail("candidateDate", "Select a date.");
         else if (values.exam && !values.slot) fail("candidateSlot", "Select an exam slot.");
@@ -578,317 +572,28 @@
         const rows = [
             ["Candidate Name", c.name],
             ["Register Number", c.register_number],
+            ["Father's Name", c.father_name || "-"],
+            ["Application Number", c.application_number || "-"],
+            ["Address", c.address || "-"],
+            ["Hall Number", c.hall_no || "-"],
             ["Age", c.age != null ? `${c.age} yrs` : "-"],
             ["Gender", normalizeGender(c.gender) || c.gender || "-"],
             ["Post", c.post || "-"],
-            ["Exam", exam ? `${exam.exam_name} (${exam.exam_code})` : "-"],
+            ["Exam", exam ? `${exam.exam_name} (${exam.exam_code})${exam.subject ? ` · ${exam.subject}` : ""}` : "-"],
             ["Exam Slot", slot ? slotLabel(slot) : "-"],
-            ["Venue", venue ? `${venue.venue_name} (${venue.venue_code})` : "-"]
+            ["Venue", venue ? `${venue.venue_name} (${venue.venue_code})` : "-"],
+            ["Center", venue?.center || "-"],
+            ["Center Code", venue?.center_code || "-"],
+            ["Venue Address", venue?.address || "-"],
+            ["Venue Landmark", venue?.landmark || "-"],
+            ["Venue Pincode", venue?.pincode || "-"],
+            ["Venue Phone", venue?.phone_number || "-"]
         ];
         $("candidateViewDetails").innerHTML = rows
             .map(([label, value]) => `<dt>${escapeHTML(label)}</dt><dd>${escapeHTML(value)}</dd>`)
             .join("");
 
         viewModal.show();
-    }
-
-    // ------------------------------
-    // Bulk upload
-    // ------------------------------
-
-    function resetBulkModal() {
-        bulkRows = [];
-        const activeExams = exams.filter(e => e.is_active);
-        const activeVenues = venues.filter(v => v.is_active);
-
-        fillSelect($("bulkExam"), "Select Exam", activeExams, examLabel, $("examFilter").value);
-        fillSelect($("bulkVenue"), "Select Venue", activeVenues, venueLabel, $("venueFilter").value);
-        $("bulkDate").innerHTML = "";   // start fresh; prefill from the page filter below
-        populateBulkSlots($("slotFilter").value);
-
-        ["bulkExamError", "bulkDateError", "bulkSlotError", "bulkVenueError", "bulkFileError"]
-            .forEach(errorId => { $(errorId).textContent = ""; });
-
-        $("bulkCandidateFile").value = "";
-        $("bulkFileName").textContent = "Click to choose or drop an Excel file (.xlsx, .xls)";
-        $("bulkDropzone").classList.remove("has-file", "dragging");
-        $("bulkPreview").hidden = true;
-        $("bulkUploadProgress").hidden = true;
-        $("bulkUploadResult").hidden = true;
-        $("bulkUploadBtn").disabled = true;
-    }
-
-    // Bulk: Exam -> Date -> Slot. `selected` is a slot id (e.g. from the page filter).
-    function populateBulkSlots(selected = "") {
-        const exam = getExam($("bulkExam").value);
-        const examSlots = exam ? slotsForExam(exam.id) : [];
-        const slot = examSlots.find(s => String(s.id) === String(selected));
-        Crud.fillDateSelect($("bulkDate"), exam, examSlots, {
-            placeholder: "Select Date", selected: slot?.date || $("bulkDate").value, autoSelectSingle: true
-        });
-        populateBulkSlotOnly(selected);
-    }
-
-    function populateBulkSlotOnly(selected = "") {
-        const examId = $("bulkExam").value;
-        Crud.fillSlotSelect($("bulkSlot"), {
-            examId,
-            date: $("bulkDate").value,
-            examSlots: examId ? slotsForExam(examId) : [],
-            placeholder: "Select Slot",
-            selected,
-            autoSelectSingle: true
-        });
-    }
-
-    function downloadExcelTemplate() {
-        const rows = [
-            ["register_number", "name", "age", "gender", "post", "venue_code"],
-            ["TN123SSC0001", "Ravi Kumar", 25, "Male", "Assistant", ""],
-            ["TN123SSC0002", "Priya S", 24, "Female", "Assistant", ""]
-        ];
-        const sheet = XLSX.utils.aoa_to_sheet(rows);
-        sheet["!cols"] = [{ wch: 18 }, { wch: 24 }, { wch: 6 }, { wch: 10 }, { wch: 18 }, { wch: 14 }];
-
-        const book = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(book, sheet, "Candidates");
-        XLSX.writeFile(book, "candidate_upload_template.xlsx");
-    }
-
-    function readExcel(file) {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-
-            reader.onload = event => {
-                try {
-                    const book = XLSX.read(event.target.result, { type: "array" });
-                    const sheet = book.Sheets[book.SheetNames[0]];
-                    if (!sheet) throw new Error("The Excel file has no worksheet.");
-
-                    const raw = XLSX.utils.sheet_to_json(sheet, { defval: "", raw: false });
-                    const rows = raw
-                        .map((row, index) => {
-                            const record = { excelRow: index + 2 };
-                            Object.entries(row).forEach(([key, value]) => {
-                                const header = String(key).trim().toLowerCase().replace(/\s+/g, "_");
-                                record[header] = String(value ?? "").trim();
-                            });
-                            return record;
-                        })
-                        // ignore completely blank lines
-                        .filter(row => ["register_number", "name", "age", "gender", "post"]
-                            .some(field => row[field]));
-
-                    if (!rows.length) throw new Error("The Excel file has no candidate rows.");
-
-                    const required = ["register_number", "name", "age", "gender", "post"];
-                    const missing = required.filter(header => !(header in rows[0]));
-                    if (missing.length) {
-                        throw new Error(`Missing column(s): ${missing.join(", ")}. Use the template.`);
-                    }
-
-                    resolve(rows);
-                } catch (error) {
-                    reject(error);
-                }
-            };
-            reader.onerror = () => reject(new Error("Unable to read the Excel file."));
-            reader.readAsArrayBuffer(file);
-        });
-    }
-
-    // Validate every row against the chosen allocation. Returns { valid: [...payloads], errors: [...] }.
-    function validateBulkRows() {
-        const examId = $("bulkExam").value;
-        const slotId = $("bulkSlot").value;
-        const defaultVenue = $("bulkVenue").value;
-
-        const valid = [];
-        const errors = [];
-        const seen = new Map();
-
-        bulkRows.forEach(row => {
-            const problems = [];
-            const register = row.register_number || "";
-            const age = Number(row.age);
-            const gender = normalizeGender(row.gender);
-
-            if (!register) problems.push("register number missing");
-            else if (register.length !== REGISTER_LENGTH) {
-                problems.push(`register number must be exactly ${REGISTER_LENGTH} characters (has ${register.length})`);
-            }
-            if (!row.name) problems.push("name missing");
-            if (!row.post) problems.push("post missing");
-            if (!row.age) problems.push("age missing");
-            else if (!Number.isInteger(age) || age < 1 || age > 100) problems.push("age must be 1–100");
-            if (!gender) problems.push(row.gender ? `unknown gender "${row.gender}"` : "gender missing");
-
-            let venueId = defaultVenue;
-            if (row.venue_code) {
-                const venue = venues.find(v =>
-                    v.venue_code.toLowerCase() === row.venue_code.toLowerCase());
-                if (!venue) problems.push(`venue code "${row.venue_code}" not found`);
-                else if (!venue.is_active) problems.push(`venue "${row.venue_code}" is inactive`);
-                else venueId = String(venue.id);
-            }
-
-            if (register) {
-                const key = register.toLowerCase();
-                if (seen.has(key)) problems.push(`duplicate of row ${seen.get(key)}`);
-                else seen.set(key, row.excelRow);
-
-                if (examId && registerTaken(examId, register)) problems.push("already registered for this exam");
-            }
-
-            if (problems.length) {
-                errors.push({ row: row.excelRow, register, message: problems.join(", ") });
-            } else {
-                valid.push({
-                    excelRow: row.excelRow,
-                    payload: {
-                        exam: Number(examId),
-                        slot: Number(slotId),
-                        venue: Number(venueId),
-                        register_number: register,
-                        name: row.name,
-                        age,
-                        gender,
-                        post: row.post
-                    }
-                });
-            }
-        });
-
-        return { valid, errors };
-    }
-
-    function bulkAllocationReady() {
-        return Boolean($("bulkExam").value && $("bulkSlot").value && $("bulkVenue").value);
-    }
-
-    function renderBulkPreview() {
-        if (!bulkRows.length) {
-            $("bulkPreview").hidden = true;
-            $("bulkUploadBtn").disabled = true;
-            return;
-        }
-
-        const { valid, errors } = validateBulkRows();
-
-        $("bulkRowCount").textContent = bulkRows.length;
-        $("bulkValidCount").textContent = valid.length;
-        $("bulkInvalidCount").textContent = errors.length;
-
-        $("bulkErrorList").innerHTML = errors.length
-            ? `<ul>${errors.slice(0, 50).map(e =>
-                `<li>Row ${e.row}${e.register ? ` (${escapeHTML(e.register)})` : ""}: ${escapeHTML(e.message)}</li>`
-              ).join("")}${errors.length > 50 ? `<li>…and ${errors.length - 50} more</li>` : ""}</ul>`
-            : "";
-
-        $("bulkPreview").hidden = false;
-
-        const ready = bulkAllocationReady() && valid.length > 0 && !bulkUploading;
-        $("bulkUploadBtn").disabled = !ready;
-        $("bulkUploadBtn").innerHTML = valid.length
-            ? `<i class="bi bi-upload"></i> Upload ${valid.length} Candidate${valid.length === 1 ? "" : "s"}`
-            : UPLOAD_LABEL;
-    }
-
-    async function handleBulkFile(file) {
-        $("bulkFileError").textContent = "";
-        $("bulkUploadResult").hidden = true;
-        bulkRows = [];
-
-        if (!file) {
-            renderBulkPreview();
-            return;
-        }
-
-        if (!/\.(xlsx|xls)$/i.test(file.name)) {
-            $("bulkFileError").textContent = "Please choose an Excel file (.xlsx or .xls).";
-            renderBulkPreview();
-            return;
-        }
-
-        $("bulkFileName").textContent = file.name;
-        $("bulkDropzone").classList.add("has-file");
-
-        try {
-            bulkRows = await readExcel(file);
-        } catch (error) {
-            $("bulkFileError").textContent = error.message;
-            $("bulkDropzone").classList.remove("has-file");
-            $("bulkFileName").textContent = "Click to choose or drop an Excel file (.xlsx, .xls)";
-        }
-        renderBulkPreview();
-    }
-
-    async function uploadBulkCandidates() {
-        ["bulkExamError", "bulkDateError", "bulkSlotError", "bulkVenueError"].forEach(errorId => { $(errorId).textContent = ""; });
-
-        if (!$("bulkExam").value) $("bulkExamError").textContent = "Select an exam.";
-        if ($("bulkExam").value && !$("bulkDate").value) $("bulkDateError").textContent = "Select a date.";
-        else if (!$("bulkSlot").value) $("bulkSlotError").textContent = "Select a slot.";
-        if (!$("bulkVenue").value) $("bulkVenueError").textContent = "Select a venue.";
-        if (!bulkAllocationReady()) return;
-
-        const { valid, errors: skipped } = validateBulkRows();
-        if (!valid.length) return;
-
-        bulkUploading = true;
-        const button = $("bulkUploadBtn");
-        setBusy(button, true, "Uploading...");
-        $("bulkCancelBtn").disabled = true;
-        $("bulkUploadProgress").hidden = false;
-        $("bulkUploadResult").hidden = true;
-
-        let success = 0;
-        const failed = [];
-
-        for (let i = 0; i < valid.length; i++) {
-            const { excelRow, payload } = valid[i];
-            try {
-                await apiRequest(CANDIDATE_API, { method: "POST", body: JSON.stringify(payload) });
-                success++;
-            } catch (error) {
-                failed.push({ row: excelRow, register: payload.register_number, message: error.message });
-            }
-
-            const percent = Math.round(((i + 1) / valid.length) * 100);
-            $("bulkProgressBar").style.width = `${percent}%`;
-            $("bulkProgressText").textContent = `${percent}%`;
-        }
-
-        bulkUploading = false;
-        $("bulkCancelBtn").disabled = false;
-        $("bulkUploadProgress").hidden = true;
-
-        const result = $("bulkUploadResult");
-        const notSaved = skipped.length + failed.length;
-        result.className = `bulk-result ${notSaved ? "warning" : "success"}`;
-        result.innerHTML = `
-            <strong>${success} candidate${success === 1 ? "" : "s"} uploaded.</strong>
-            ${skipped.length ? `<div>${skipped.length} row(s) skipped because of errors.</div>` : ""}
-            ${failed.length ? `
-                <div>${failed.length} row(s) were rejected by the server:</div>
-                <ul>${failed.slice(0, 20).map(f =>
-                    `<li>Row ${f.row} (${escapeHTML(f.register)}): ${escapeHTML(f.message)}</li>`).join("")}</ul>` : ""}
-        `;
-        result.hidden = false;
-
-        // Clear the file so the same rows can't be uploaded twice.
-        bulkRows = [];
-        $("bulkCandidateFile").value = "";
-        $("bulkFileName").textContent = "Click to choose or drop another Excel file";
-        $("bulkDropzone").classList.remove("has-file");
-        $("bulkPreview").hidden = true;
-        setBusy(button, false, "", UPLOAD_LABEL);
-        button.disabled = true;
-
-        if (success) {
-            toast(`${success} candidate${success === 1 ? "" : "s"} uploaded successfully.`, "success");
-            await loadData();
-        }
     }
 
     // ------------------------------
@@ -920,48 +625,105 @@
         if (action === "view") openViewModal(id);
     });
 
-    // Bulk upload
-    $("openBulkUploadBtn").addEventListener("click", () => {
-        resetBulkModal();
-        bulkModal.show();
-    });
-    $("bulkExam").addEventListener("change", () => {
-        $("bulkExamError").textContent = "";
-        populateBulkSlots();
-        renderBulkPreview();
-    });
-    $("bulkDate").addEventListener("change", () => {
-        $("bulkDateError").textContent = "";
-        populateBulkSlotOnly();
-        renderBulkPreview();
-    });
-    $("bulkSlot").addEventListener("change", () => {
-        $("bulkSlotError").textContent = "";
-        renderBulkPreview();
-    });
-    $("bulkVenue").addEventListener("change", () => {
-        $("bulkVenueError").textContent = "";
-        renderBulkPreview();
-    });
-    $("downloadExcelTemplate").addEventListener("click", downloadExcelTemplate);
-    $("bulkCandidateFile").addEventListener("change", event => handleBulkFile(event.target.files[0]));
-    $("bulkUploadBtn").addEventListener("click", uploadBulkCandidates);
+    const candidateBulk = Bulk.setup({
+        noun: "candidate",
+        templateFile: "candidate_upload_template.xlsx",
+        columns: [
+            "name", "father_name", "application_number", "register_number", "address",
+            "center", "center_code", "hall_no", "venue_name", "venue_address",
+            "venue_pincode", "venue_landmark", "venue_phone_number", "exam", "subject",
+            "exam_code", "session", "slot_timing", "date"
+        ],
+        formatHint: "Every row creates or reuses the exam, venue, and session slot. Date: YYYY-MM-DD or DD-MM-YYYY; slot_timing: e.g. 10:00 AM - 12:00 PM; session is free text.",
+        sampleRows: [[
+            "Ravi Kumar", "Kumar", "APP10001", "REG10001", "12 Anna Salai",
+            "Chennai", "CEN001", "A-12", "Govt Higher Secondary School",
+            "Anna Salai, Chennai", "600002", "Near bus stand", "0441234567",
+            "Group 4", "General Studies", "EXAM001", "Morning",
+            "10:00 AM - 12:00 PM", "2027-01-10"
+        ]],
+        validate(rows) {
+            const valid = [];
+            const errors = [];
+            const seen = new Map();
 
-    const dropzone = $("bulkDropzone");
-    ["dragenter", "dragover"].forEach(type => dropzone.addEventListener(type, event => {
-        event.preventDefault();
-        dropzone.classList.add("dragging");
-    }));
-    ["dragleave", "drop"].forEach(type => dropzone.addEventListener(type, event => {
-        event.preventDefault();
-        dropzone.classList.remove("dragging");
-    }));
-    dropzone.addEventListener("drop", event => handleBulkFile(event.dataTransfer.files[0]));
+            rows.forEach(row => {
+                const payload = {
+                    name: Bulk.text(row.name),
+                    father_name: Bulk.text(row.father_name),
+                    application_number: Bulk.text(row.application_number),
+                    register_number: Bulk.text(row.register_number),
+                    address: Bulk.text(row.address),
+                    center: Bulk.text(row.center),
+                    center_code: Bulk.text(row.center_code),
+                    hall_no: Bulk.text(row.hall_no),
+                    venue_name: Bulk.text(row.venue_name),
+                    venue_address: Bulk.text(row.venue_address),
+                    venue_pincode: Bulk.text(row.venue_pincode),
+                    venue_landmark: Bulk.text(row.venue_landmark),
+                    venue_phone_number: Bulk.text(row.venue_phone_number),
+                    exam: Bulk.text(row.exam),
+                    subject: Bulk.text(row.subject),
+                    exam_code: Bulk.text(row.exam_code),
+                    session: Bulk.text(row.session),
+                    slot_timing: Bulk.text(row.slot_timing),
+                    date: Bulk.parseDate(row.date)
+                };
+                const problems = [];
+                const required = [
+                    "name", "father_name", "application_number", "register_number",
+                    "address", "center", "center_code", "hall_no", "venue_name",
+                    "venue_address", "venue_pincode", "exam", "subject", "exam_code",
+                    "session", "slot_timing"
+                ];
+                required.forEach(field => {
+                    if (!payload[field]) problems.push(`${field.replaceAll("_", " ")} missing`);
+                });
+                if (!payload.date) problems.push("invalid or missing date");
+                if (payload.venue_pincode && !/^\d{6}$/.test(payload.venue_pincode)) {
+                    problems.push("venue pincode must be 6 digits");
+                }
+                if (payload.name.length > 150) problems.push("name longer than 150 characters");
+                if (payload.register_number && payload.register_number.length !== REGISTER_LENGTH) {
+                    problems.push(`register number must be exactly ${REGISTER_LENGTH} characters`);
+                }
+                if (payload.application_number.length > 50) problems.push("application number longer than 50 characters");
 
-    // Prevent closing the bulk modal mid-upload.
-    $("bulkUploadModal").addEventListener("hide.bs.modal", event => {
-        if (bulkUploading) event.preventDefault();
+                if (payload.register_number && payload.exam_code) {
+                    const key = `${payload.exam_code.toLowerCase()}|${payload.register_number.toLowerCase()}`;
+                    if (seen.has(key)) problems.push(`duplicate of row ${seen.get(key)}`);
+                    else seen.set(key, row.excelRow);
+                    const existingExam = exams.find(exam =>
+                        String(exam.exam_code).toLowerCase() === payload.exam_code.toLowerCase());
+                    if (existingExam && registerTaken(existingExam.id, payload.register_number)) {
+                        problems.push("register number already exists for this exam");
+                    }
+                }
+
+                if (problems.length) {
+                    errors.push({
+                        row: row.excelRow,
+                        label: payload.register_number || payload.name,
+                        message: problems.join(", ")
+                    });
+                } else {
+                    valid.push({
+                        excelRow: row.excelRow,
+                        label: `${payload.register_number} · ${payload.name}`,
+                        payload
+                    });
+                }
+            });
+            return { valid, errors };
+        },
+        submit: payload => apiRequest("/api/bulk-upload/candidates/", {
+            method: "POST",
+            body: JSON.stringify(payload)
+        }),
+        onComplete: loadData
     });
+
+    $("openBulkUploadBtn").addEventListener("click", candidateBulk.open);
 
     // Filters
     const applyFilters = () => { view.page = 1; render(); };

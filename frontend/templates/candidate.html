@@ -204,14 +204,14 @@
 
                             <div class="candidate-form-row-3 mb-3">
                                 <div class="form-group">
-                                    <label for="candidateAge">Age <span>*</span></label>
+                                    <label for="candidateAge">Age</label>
                                     <input type="number" id="candidateAge" class="form-control"
-                                           placeholder="Age" min="1" max="100" required>
+                                           placeholder="Age" min="1" max="100">
                                     <small id="candidateAgeError" class="crud-field-error"></small>
                                 </div>
                                 <div class="form-group">
-                                    <label for="candidateGender">Gender <span>*</span></label>
-                                    <select id="candidateGender" class="form-select" required>
+                                    <label for="candidateGender">Gender</label>
+                                    <select id="candidateGender" class="form-select">
                                         <option value="">Select</option>
                                         <option value="Male">Male</option>
                                         <option value="Female">Female</option>
@@ -220,9 +220,9 @@
                                     <small id="candidateGenderError" class="crud-field-error"></small>
                                 </div>
                                 <div class="form-group">
-                                    <label for="candidatePost">Post <span>*</span></label>
+                                    <label for="candidatePost">Post</label>
                                     <input type="text" id="candidatePost" class="form-control"
-                                           placeholder="e.g. Assistant" maxlength="150" required>
+                                           placeholder="e.g. Assistant" maxlength="150">
                                     <small id="candidatePostError" class="crud-field-error"></small>
                                 </div>
                             </div>
@@ -284,125 +284,7 @@
 </div>
 
 
-<!-- Bulk Upload Modal -->
-<div class="modal fade" id="bulkUploadModal" tabindex="-1" aria-labelledby="bulkUploadTitle" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content crud-modal-content">
-            <div class="modal-header">
-                <div>
-                    <h5 class="modal-title" id="bulkUploadTitle">Bulk Upload Candidates</h5>
-                    <p class="text-muted small mb-0">Import many candidates for one exam slot from an Excel file.</p>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-
-            <div class="modal-body">
-
-                <!-- Step 1 -->
-                <div class="bulk-step">
-                    <div class="bulk-step-number">1</div>
-                    <div class="bulk-step-body">
-                        <strong>Choose the allocation</strong>
-                        <p>Every candidate in the file is registered to this exam and slot.</p>
-
-                        <div class="crud-form-row bulk-allocation">
-                            <div class="form-group">
-                                <label for="bulkExam">Exam <span>*</span></label>
-                                <select id="bulkExam" class="form-select">
-                                    <option value="">Select Exam</option>
-                                </select>
-                                <small id="bulkExamError" class="crud-field-error"></small>
-                            </div>
-                            <div class="form-group">
-                                <label for="bulkDate">Date <span>*</span></label>
-                                <select id="bulkDate" class="form-select" disabled>
-                                    <option value="">Select Exam First</option>
-                                </select>
-                                <small id="bulkDateError" class="crud-field-error"></small>
-                            </div>
-                            <div class="form-group">
-                                <label for="bulkSlot">Slot <span>*</span></label>
-                                <select id="bulkSlot" class="form-select" disabled>
-                                    <option value="">Select Date First</option>
-                                </select>
-                                <small id="bulkSlotError" class="crud-field-error"></small>
-                            </div>
-                            <div class="form-group">
-                                <label for="bulkVenue">Default Venue <span>*</span></label>
-                                <select id="bulkVenue" class="form-select">
-                                    <option value="">Select Venue</option>
-                                </select>
-                                <small id="bulkVenueError" class="crud-field-error"></small>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Step 2 -->
-                <div class="bulk-step">
-                    <div class="bulk-step-number">2</div>
-                    <div class="bulk-step-body">
-                        <strong>Fill in the template</strong>
-                        <p>
-                            Columns: <code>register_number</code> (exactly 12 characters), <code>name</code>, <code>age</code>,
-                            <code>gender</code>, <code>post</code>. Optional <code>venue_code</code>
-                            overrides the default venue for that row.
-                        </p>
-                        <button type="button" class="btn btn-outline-primary btn-sm" id="downloadExcelTemplate">
-                            <i class="bi bi-download"></i> Download Template
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Step 3 -->
-                <div class="bulk-step">
-                    <div class="bulk-step-number">3</div>
-                    <div class="bulk-step-body">
-                        <strong>Upload the file</strong>
-                        <p>We check every row before anything is saved.</p>
-
-                        <label class="bulk-dropzone" for="bulkCandidateFile" id="bulkDropzone">
-                            <i class="bi bi-file-earmark-spreadsheet"></i>
-                            <span id="bulkFileName">Click to choose or drop an Excel file (.xlsx, .xls)</span>
-                        </label>
-                        <input type="file" id="bulkCandidateFile" accept=".xlsx,.xls" hidden>
-                        <small id="bulkFileError" class="crud-field-error"></small>
-                    </div>
-                </div>
-
-                <!-- Preview -->
-                <div id="bulkPreview" class="bulk-preview" hidden>
-                    <div class="bulk-preview-stats">
-                        <div><span>Rows</span><strong id="bulkRowCount">0</strong></div>
-                        <div class="ok"><span>Ready</span><strong id="bulkValidCount">0</strong></div>
-                        <div class="bad"><span>With errors</span><strong id="bulkInvalidCount">0</strong></div>
-                    </div>
-                    <div id="bulkErrorList" class="bulk-error-list"></div>
-                </div>
-
-                <!-- Progress -->
-                <div id="bulkUploadProgress" class="bulk-progress" hidden>
-                    <div class="d-flex justify-content-between mb-2">
-                        <small>Uploading candidates…</small>
-                        <small id="bulkProgressText">0%</small>
-                    </div>
-                    <div class="progress">
-                        <div id="bulkProgressBar" class="progress-bar" role="progressbar" style="width:0%"></div>
-                    </div>
-                </div>
-
-                <div id="bulkUploadResult" class="bulk-result" hidden></div>
-            </div>
-
-            <div class="modal-footer">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal" id="bulkCancelBtn">Cancel</button>
-                <button type="button" class="btn btn-primary" id="bulkUploadBtn" disabled>
-                    <i class="bi bi-upload"></i> Upload Candidates
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
+{% include "partials/bulk_upload_modal.html" with bulk_title="Bulk Upload Candidates" bulk_subtitle="Candidate rows create or reuse the exam, venue, and session slot automatically." %}
 
 
 <!-- Delete Confirmation Modal -->
@@ -460,6 +342,7 @@
 
 {% block extra_js %}
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script src="{% static 'js/crud_common.js' %}?v=20261204x"></script>
-<script src="{% static 'js/candidate.js' %}?v=20261204x"></script>
+<script src="{% static 'js/crud_common.js' %}?v=20261207x"></script>
+<script src="{% static 'js/bulk_upload.js' %}?v=20261207x"></script>
+<script src="{% static 'js/candidate.js' %}?v=20261207x"></script>
 {% endblock %}

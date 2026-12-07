@@ -126,7 +126,9 @@
         $("statTotal").textContent = venues.length;
         $("statActive").textContent = active;
         $("statInactive").textContent = venues.length - active;
-        $("statCities").textContent = new Set(venues.map(v => String(v.city))).size;
+        $("statCities").textContent = new Set(
+            venues.filter(venue => venue.city).map(venue => String(venue.city))
+        ).size;
     }
 
     // ------------------------------
@@ -152,6 +154,7 @@
             if (search) {
                 const text = [
                     venue.venue_code, venue.venue_name, venue.address,
+                    venue.center, venue.center_code, venue.phone_number,
                     city?.name, district?.name, state?.name
                 ].join(" ").toLowerCase();
                 if (!text.includes(search)) return false;
@@ -219,8 +222,11 @@
                         ${escapeHTML(venue.venue_name)}
                     </td>
                     <td class="venue-location-cell">
-                        <strong>${escapeHTML(city?.name || "-")}</strong>
-                        <small>${escapeHTML([district?.name, state?.name].filter(Boolean).join(", "))}</small>
+                        <strong>${escapeHTML(city?.name || venue.center || "-")}</strong>
+                        <small>${escapeHTML(
+                            [district?.name, state?.name].filter(Boolean).join(", ") ||
+                            venue.center_code || ""
+                        )}</small>
                     </td>
                     <td class="venue-address-cell" title="${escapeHTML(venue.address || "")}">
                         ${escapeHTML(venue.address || "-")}

@@ -18,6 +18,7 @@
     const FIELD_MAP = {
         exam_code: "examCode",
         exam_name: "examName",
+        subject: "examSubject",
         from_date: "examFromDate",
         to_date: "examToDate"
     };
@@ -63,7 +64,7 @@
 
     async function loadData() {
         $("examTableBody").innerHTML =
-            `<tr><td colspan="9" class="crud-empty">Loading exams...</td></tr>`;
+            `<tr><td colspan="10" class="crud-empty">Loading exams...</td></tr>`;
 
         try {
             const [examData, slotData] = await Promise.all([
@@ -76,7 +77,7 @@
             render();
         } catch (error) {
             $("examTableBody").innerHTML =
-                `<tr><td colspan="9" class="crud-empty">${escapeHTML(error.message)}</td></tr>`;
+                `<tr><td colspan="10" class="crud-empty">${escapeHTML(error.message)}</td></tr>`;
             toast(error.message);
         }
     }
@@ -107,7 +108,7 @@
             if (runningOn && (exam.from_date > runningOn || exam.to_date < runningOn)) return false;
 
             if (search) {
-                const text = `${exam.exam_code} ${exam.exam_name}`.toLowerCase();
+                const text = `${exam.exam_code} ${exam.exam_name} ${exam.subject || ""}`.toLowerCase();
                 if (!text.includes(search)) return false;
             }
             return true;
@@ -151,7 +152,7 @@
             const hasFilters = $("examSearch").value || $("statusFilter").value ||
                 $("scheduleFilter").value || $("dateFilter").value;
             tbody.innerHTML = `
-                <tr><td colspan="9" class="crud-empty">
+                <tr><td colspan="10" class="crud-empty">
                     <i class="bi bi-journal-x fs-4 d-block mb-2"></i>
                     ${hasFilters ? "No exams match the current filters." : "No exams yet. Click “New Exam” to create one."}
                 </td></tr>`;
@@ -173,6 +174,7 @@
                     <td class="cell-strong exam-name-cell" title="${escapeHTML(exam.exam_name)}">
                         ${escapeHTML(exam.exam_name)}
                     </td>
+                    <td>${escapeHTML(exam.subject || "-")}</td>
                     <td>${escapeHTML(formatDate(exam.from_date))}</td>
                     <td>
                         ${escapeHTML(formatDate(exam.to_date))}
@@ -239,6 +241,7 @@
         $("examId").value = exam.id;
         $("examCode").value = exam.exam_code || "";
         $("examName").value = exam.exam_name || "";
+        $("examSubject").value = exam.subject || "";
         $("examFromDate").value = exam.from_date || "";
         $("examToDate").value = exam.to_date || "";
         $("examToDate").min = exam.from_date || "";
@@ -263,12 +266,14 @@
 
         const code = $("examCode").value.trim();
         const name = $("examName").value.trim();
+        const subject = $("examSubject").value.trim();
         const fromDate = $("examFromDate").value;
         const toDate = $("examToDate").value;
         let valid = true;
 
         if (!code) { showFieldError("examCode", "Exam code is required."); valid = false; }
         if (!name) { showFieldError("examName", "Exam name is required."); valid = false; }
+        if (subject.length > 200) { showFieldError("examSubject", "Subject must be 200 characters or fewer."); valid = false; }
         if (!fromDate) { showFieldError("examFromDate", "From date is required."); valid = false; }
         if (!toDate) { showFieldError("examToDate", "To date is required."); valid = false; }
 
@@ -304,7 +309,7 @@
             }
         }
 
-        return valid ? { code, name, fromDate, toDate } : null;
+        return valid ? { code, name, subject, fromDate, toDate } : null;
     }
 
     async function saveExam(event) {
@@ -319,6 +324,7 @@
         const payload = {
             exam_code: values.code,
             exam_name: values.name,
+            subject: values.subject,
             from_date: values.fromDate,
             to_date: values.toDate,
             is_active: $("examActive").checked
@@ -419,11 +425,11 @@
         noun: "exam",
         templateFile: "exam_upload_template.xlsx",
         columns: ["exam_code", "exam_name", "from_date", "to_date"],
-        optionalColumns: ["is_active"],
-        formatHint: "Dates as YYYY-MM-DD or DD-MM-YYYY. is_active: Yes / No (blank = Yes).",
+        optionalColumns: ["subject", "is_active"],
+        formatHint: "Dates as YYYY-MM-DD or DD-MM-YYYY. subject is optional. is_active: Yes / No (blank = Yes).",
         sampleRows: [
-            ["TNPSC001", "TNPSC GROUP 4", "2027-01-10", "2027-01-12", "Yes"],
-            ["SSC002", "SSC CGL", "2027-02-05", "2027-02-05", "Yes"]
+            ["TNPSC001", "TNPSC GROUP 4", "2027-01-10", "2027-01-12", "General Studies", "Yes"],
+            ["SSC002", "SSC CGL", "2027-02-05", "2027-02-05", "English", "Yes"]
         ],
         validate(rows) {
             const valid = [];
@@ -464,7 +470,14 @@
                     valid.push({
                         excelRow: row.excelRow,
                         label: code,
-                        payload: { exam_code: code, exam_name: name, from_date: fromDate, to_date: toDate, is_active: active }
+                        payload: {
+                            exam_code: code,
+                            exam_name: name,
+                            subject: Bulk.text(row.subject),
+                            from_date: fromDate,
+                            to_date: toDate,
+                            is_active: active
+                        }
                     });
                 }
             });

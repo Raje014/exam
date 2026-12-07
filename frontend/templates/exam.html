@@ -98,7 +98,7 @@
             <div class="crud-search">
                 <i class="bi bi-search"></i>
                 <input type="text" id="examSearch"
-                       placeholder="Search exam code or exam name..." autocomplete="off">
+                       placeholder="Search exam code, name or subject..." autocomplete="off">
             </div>
             <span class="crud-search-count" id="searchCount">0 records</span>
         </div>
@@ -111,6 +111,7 @@
                         <th>S.no</th>
                         <th><button type="button" class="sort-btn" data-sort="exam_code">Exam Code <i class="bi bi-arrow-down-up"></i></button></th>
                         <th><button type="button" class="sort-btn" data-sort="exam_name">Exam Name <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="subject">Subject <i class="bi bi-arrow-down-up"></i></button></th>
                         <th><button type="button" class="sort-btn" data-sort="from_date">From <i class="bi bi-arrow-down-up"></i></button></th>
                         <th><button type="button" class="sort-btn" data-sort="to_date">To <i class="bi bi-arrow-down-up"></i></button></th>
                         <th><button type="button" class="sort-btn" data-sort="slots">Slots <i class="bi bi-arrow-down-up"></i></button></th>
@@ -120,7 +121,7 @@
                     </tr>
                 </thead>
                 <tbody id="examTableBody">
-                    <tr><td colspan="9" class="crud-empty">Loading exams...</td></tr>
+                    <tr><td colspan="10" class="crud-empty">Loading exams...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -182,6 +183,13 @@
                         <input type="text" id="examName" class="form-control"
                                placeholder="e.g. TNPSC GROUP 4" maxlength="200" required>
                         <small id="examNameError" class="crud-field-error"></small>
+                    </div>
+
+                    <div class="form-group mb-3">
+                        <label for="examSubject">Subject</label>
+                        <input type="text" id="examSubject" class="form-control"
+                               placeholder="e.g. General Studies" maxlength="200">
+                        <small id="examSubjectError" class="crud-field-error"></small>
                     </div>
 
                     <div class="crud-form-row mb-3">
@@ -246,7 +254,7 @@
 
 {% block extra_js %}
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script src="{% static 'js/crud_common.js' %}?v=20261204x"></script>
-<script src="{% static 'js/bulk_upload.js' %}?v=20261204x"></script>
-<script src="{% static 'js/exam.js' %}?v=20261204x"></script>
+<script src="{% static 'js/crud_common.js' %}?v=20261207x"></script>
+<script src="{% static 'js/bulk_upload.js' %}?v=20261207x"></script>
+<script src="{% static 'js/exam.js' %}?v=20261207x"></script>
 {% endblock %}

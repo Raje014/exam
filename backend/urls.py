@@ -27,6 +27,7 @@ urlpatterns = [
 
     # candidates
     path("candidates/push/", push_candidates, name="push-candidates"),
+    path("bulk-upload/<str:record_type>/", bulk_upload_record, name="bulk-upload-record"),
     path("candidate-releases/", candidate_release_list, name="candidate-releases"),
     path("invigilator/candidates/",get_invigilator_candidates,name="invigilator-candidates"),
 
