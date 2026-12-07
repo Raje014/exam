@@ -1,4 +1,4 @@
-
+<!-- 
 {% load static %}
 <!DOCTYPE html>
 <html lang="en">
@@ -54,4 +54,183 @@
 
     <script src="{% static 'js/login.js' %}"></script>
 </body>
+</html> -->
+
+
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Sentry AI FR Platform | Sign In</title>
+
+    <link rel="stylesheet" href="{% static 'css/pages/login.css' %}?v=10">
+</head>
+<body>
+
+    <div class="login-wrapper">
+
+        <div class="login-container">
+
+            <!-- LEFT WELCOME PANEL -->
+            <section class="welcome-panel">
+
+                <div class="welcome-content">
+
+                    <div class="brand-icon">
+                        <i>✦</i>
+                    </div>
+
+                    <h1>WELCOME</h1>
+
+                    <h3>SENTRY AI FR PLATFORM</h3>
+
+                    <p>
+                        Smart Examination Invigilation
+                        Management System
+                    </p>
+
+                    <div class="welcome-divider"></div>
+
+                    <span class="welcome-caption">
+                        Secure. Smart. Reliable.
+                    </span>
+
+                </div>
+
+                <div class="circle circle-one"></div>
+                <div class="circle circle-two"></div>
+                <div class="circle circle-three"></div>
+
+            </section>
+
+
+            <!-- RIGHT LOGIN PANEL -->
+            <section class="login-panel">
+
+                <div class="login-form-wrapper">
+
+                    <div class="mobile-brand">
+                        <span class="mobile-brand-icon">✦</span>
+                        <span>Sentry AI FR Platform</span>
+                    </div>
+
+                    <div class="login-heading">
+                        <h2>Sign In</h2>
+                        <p>Welcome back! Please login to your account.</p>
+                    </div>
+
+                    <form id="loginForm">
+
+                        <!-- USERNAME -->
+                        <div class="form-group">
+
+                            <label for="username">Username</label>
+
+                            <div class="input-box">
+                                <span class="input-icon">👤</span>
+
+                                <input
+                                    type="text"
+                                    id="username"
+                                    placeholder="Enter your username"
+                                    autocomplete="username"
+                                    required
+                                >
+                            </div>
+
+                        </div>
+
+
+                        <!-- PASSWORD -->
+                        <div class="form-group">
+
+                            <label for="password">Password</label>
+
+                            <div class="input-box password-box">
+
+                                <span class="input-icon">🔒</span>
+
+                                <input
+                                    type="password"
+                                    id="password"
+                                    placeholder="Enter your password"
+                                    autocomplete="current-password"
+                                    required
+                                >
+
+                                <button
+                                    type="button"
+                                    id="togglePassword"
+                                >
+                                    Show
+                                </button>
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- CAPTCHA -->
+                        <div class="form-group captcha-group">
+
+                            <label>Security Verification</label>
+
+                            <div class="captcha-row">
+
+                                <div id="captcha"></div>
+
+                                <button
+                                    type="button"
+                                    id="refreshCaptcha"
+                                    title="Refresh CAPTCHA"
+                                >
+                                    ↻
+                                </button>
+
+                            </div>
+
+                            <input
+                                type="text"
+                                id="captchaInput"
+                                placeholder="Enter the CAPTCHA shown above"
+                                autocomplete="off"
+                                spellcheck="false"
+                                required
+                            >
+
+                        </div>
+
+
+                        <!-- ERROR -->
+                        <p id="error" class="error-message"></p>
+
+
+                        <!-- SUBMIT -->
+                        <button type="submit" class="login-btn">
+                            <span>Sign In</span>
+                            <span class="login-arrow">→</span>
+                        </button>
+
+                    </form>
+
+                    <div class="login-footer">
+                        <span>© Sentry AI FR Platform</span>
+                        <span>Secure Login</span>
+                    </div>
+
+                </div>
+
+            </section>
+
+        </div>
+
+    </div>
+
+    <script src="{% static 'js/login.js' %}"></script>
+
+</body>
 </html>
+

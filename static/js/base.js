@@ -32,98 +32,148 @@ document.addEventListener("DOMContentLoaded", function () {
         return null;
     }
 
-    // LOGOUT
+    // LOGOUT WITH CONFIRMATION
     // const logoutBtn = document.getElementById("logoutBtn");
 
     // if (logoutBtn) {
-    //     logoutBtn.addEventListener("click", async function () {
 
-    //         if (!confirm("Are you sure you want to logout?")) {
-    //             return;
-    //         }
+    //     logoutBtn.addEventListener("click", function () {
 
-    //         try {
-    //             const response = await fetch("/auth/logout/", {
-    //                 method: "POST",
-    //                 credentials: "same-origin",
-    //                 headers: {
-    //                     "X-CSRFToken": getCookie("csrftoken")
+    //         if (logoutBtn.disabled) return;
+
+    //         // STEP 1: Confirmation popup
+    //         const confirmPopup = document.createElement("div");
+    //         confirmPopup.className = "logout-overlay";
+
+    //         confirmPopup.innerHTML = `
+    //             <div class="logout-confirm-popup">
+
+    //                 <div class="logout-confirm-icon">
+    //                     <i class="bi bi-box-arrow-right"></i>
+    //                 </div>
+
+    //                 <p>
+    //                     Are you sure you want to logout
+    //                     from your account?
+    //                 </p>
+
+    //                 <div class="logout-confirm-actions">
+    //                     <button type="button"
+    //                             class="logout-cancel-btn">
+    //                         Cancel
+    //                     </button>
+
+    //                     <button type="button"
+    //                             class="logout-confirm-btn">
+    //                         Yes, Logout
+    //                     </button>
+    //                 </div>
+
+    //             </div>
+    //         `;
+
+    //         document.body.appendChild(confirmPopup);
+
+    //         const cancelBtn = confirmPopup.querySelector(
+    //             ".logout-cancel-btn"
+    //         );
+
+    //         const confirmBtn = confirmPopup.querySelector(
+    //             ".logout-confirm-btn"
+    //         );
+
+    //         // CANCEL
+    //         cancelBtn.addEventListener("click", function () {
+    //             confirmPopup.remove();
+    //         });
+
+    //         // STEP 2: Confirm logout
+    //         // CONFIRM LOGOUT
+    //         confirmBtn.addEventListener("click", async function () {
+
+    //             if (logoutBtn.disabled) return;
+
+    //             logoutBtn.disabled = true;
+    //             confirmBtn.disabled = true;
+    //             cancelBtn.disabled = true;
+
+    //             // Remove confirmation popup
+    //             confirmPopup.remove();
+
+    //             try {
+
+    //                 const response = await fetch("/auth/logout/", {
+    //                     method: "POST",
+    //                     credentials: "same-origin",
+    //                     headers: {
+    //                         "X-CSRFToken": getCookie("csrftoken"),
+    //                         "X-Requested-With": "XMLHttpRequest"
+    //                     }
+    //                 });
+
+    //                 if (response.ok) {
+    //                     window.location.replace("/login/");
+    //                     return;
     //                 }
-    //             });
 
-    //             if (response.ok) {
-    //                 window.location.href = "/login/";
-    //             } else {
+    //                 throw new Error(`Logout failed: ${response.status}`);
+
+    //             } catch (error) {
+
+    //                 console.error("Logout error:", error);
+
+    //                 logoutBtn.disabled = false;
+
     //                 alert("Unable to logout. Please try again.");
+
     //             }
 
-    //         } catch (error) {
-    //             console.error("Logout error:", error);
-    //             alert("Server connection failed.");
-    //         }
+    //         });
+
     //     });
+
     // }
 
-
-    // LOGOUT
+    // LOGOUT - IMMEDIATE
     const logoutBtn = document.getElementById("logoutBtn");
 
     if (logoutBtn) {
+
         logoutBtn.addEventListener("click", async function () {
 
             if (logoutBtn.disabled) return;
 
             logoutBtn.disabled = true;
 
-            // Show popup immediately
-            const popup = document.createElement("div");
-            popup.className = "logout-overlay";
-
-            popup.innerHTML = `
-                <div class="logout-popup">
-                    <div class="logout-spinner"></div>
-                    <h5>Logging out</h5>
-                    <p>Please wait while we securely end your session...</p>
-                </div>
-            `;
-
-            document.body.appendChild(popup);
-
             try {
-                const csrfToken = getCookie("csrftoken");
 
                 const response = await fetch("/auth/logout/", {
                     method: "POST",
                     credentials: "same-origin",
                     headers: {
-                        "X-CSRFToken": csrfToken,
+                        "X-CSRFToken": getCookie("csrftoken"),
                         "X-Requested-With": "XMLHttpRequest"
                     }
                 });
-
-                const data = await response.json();
 
                 if (response.ok) {
                     window.location.replace("/login/");
                     return;
                 }
 
-                console.error("Logout failed:", response.status, data);
-
-                popup.remove();
-                logoutBtn.disabled = false;
-
-                alert(data.detail || data.message || "Unable to logout.");
+                throw new Error(`Logout failed: ${response.status}`);
 
             } catch (error) {
+
                 console.error("Logout error:", error);
 
-                popup.remove();
                 logoutBtn.disabled = false;
 
-                alert("Logout failed. Please check your server connection.");
-            }
-        });
-    }
+                alert("Unable to logout. Please try again.");
 
+            }
+
+        });
+
+    }
 });

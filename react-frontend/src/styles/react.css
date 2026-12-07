@@ -1,0 +1,314 @@
+/*
+ * Small additions needed by the React version only.
+ * Everything else comes unchanged from the Django static/css files.
+ */
+
+/* Modals are rendered by React (no Bootstrap JS), so show them directly. */
+.modal.react-modal {
+    display: block;
+}
+
+/* Login page wrapper takes the role <body> had in login.html */
+.login-page {
+    min-height: 100vh;
+}
+
+/* 404 page (styles were inline in notfound.html) */
+.notfound-page {
+    font-family: 'Poppins', sans-serif;
+    background: #f4f7fc;
+    color: #181e2b;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 25px;
+    position: relative;
+    overflow: hidden;
+}
+
+.notfound-page .error-card {
+    width: 100%;
+    max-width: 520px;
+    background: #ffffff;
+    border: 1px solid #e9edf3;
+    border-radius: 18px;
+    padding: 55px 45px;
+    text-align: center;
+    position: relative;
+    z-index: 2;
+    box-shadow: 0 15px 50px rgba(24, 30, 43, 0.06);
+}
+
+.notfound-page .error-icon {
+    width: 72px;
+    height: 72px;
+    background: #edf5ff;
+    color: #1579f6;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    margin: 0 auto 20px;
+}
+
+.notfound-page .error-code {
+    font-size: 100px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -5px;
+    color: #1579f6;
+    margin-bottom: 15px;
+}
+
+.notfound-page h1 {
+    font-size: 23px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    color: #181e2b;
+}
+
+.notfound-page p {
+    font-size: 13px;
+    line-height: 1.8;
+    color: #818b9b;
+    max-width: 360px;
+    margin: 0 auto;
+}
+
+.notfound-page .error-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 30px;
+    flex-wrap: wrap;
+}
+
+.notfound-page .home-btn {
+    background: #1579f6;
+    color: #ffffff;
+    padding: 12px 19px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: 0.2s ease;
+}
+
+.notfound-page .home-btn:hover {
+    background: #0868df;
+    transform: translateY(-2px);
+}
+
+.notfound-page .back-btn {
+    color: #596477;
+    background: transparent;
+    border: 1px solid #dfe4ec;
+    padding: 11px 19px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    transition: 0.2s ease;
+}
+
+.notfound-page .back-btn:hover {
+    background: #f5f7fa;
+    border-color: #cbd3df;
+}
+
+.notfound-page .error-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-top: 1px solid #edf0f5;
+    margin-top: 38px;
+    padding-top: 22px;
+    font-size: 11px;
+    color: #9aa3b1;
+    font-weight: 500;
+}
+
+.notfound-page .footer-dot {
+    width: 7px;
+    height: 7px;
+    background: #1579f6;
+    border-radius: 50%;
+}
+
+.notfound-page .background-shape {
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(21, 121, 246, 0.05);
+}
+
+.notfound-page .shape-one {
+    width: 350px;
+    height: 350px;
+    top: -150px;
+    right: -100px;
+}
+
+.notfound-page .shape-two {
+    width: 280px;
+    height: 280px;
+    bottom: -120px;
+    left: -80px;
+}
+
+@media (max-width: 550px) {
+    .notfound-page .error-card { padding: 40px 22px; }
+    .notfound-page .error-code { font-size: 78px; }
+    .notfound-page h1 { font-size: 20px; }
+    .notfound-page .error-actions { flex-direction: column; }
+    .notfound-page .home-btn,
+    .notfound-page .back-btn { width: 100%; justify-content: center; }
+}
+
+/* =====================================
+   SIDEBAR TOGGLE
+   Desktop: the topbar button collapses the sidebar.
+   Mobile (<= 768px): it slides the sidebar in over the page.
+===================================== */
+
+.topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+
+.topbar-left .breadcrumb {
+    margin-bottom: 0;
+    flex-wrap: nowrap;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.topbar-left .breadcrumb span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-toggle {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--white);
+    color: var(--navy);
+    font-size: 17px;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.sidebar-toggle:hover {
+    background: #edf3ff;
+    color: var(--blue);
+}
+
+.main-content {
+    transition: margin-left 0.25s ease, width 0.25s ease;
+}
+
+@media (min-width: 769px) {
+    .app-layout.sidebar-collapsed .sidebar {
+        transform: translateX(-100%);
+    }
+
+    .app-layout.sidebar-collapsed .main-content {
+        margin-left: 0;
+        width: 100%;
+    }
+}
+
+/* Close button in the sidebar's top-right corner (desktop and mobile) */
+.sidebar .brand {
+    padding-right: 12px;
+}
+
+.sidebar .brand-text {
+    min-width: 0;
+}
+
+.sidebar-close {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #aab3c2;
+    font-size: 16px;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.sidebar-close:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    background: rgba(20, 30, 48, 0.45);
+}
+
+@media (max-width: 768px) {
+    .sidebar {
+        width: min(280px, 85vw);
+    }
+
+    .sidebar.show {
+        box-shadow: 0 0 40px rgba(0, 0, 0, 0.3);
+    }
+}
+
+/* =====================================
+   DASHBOARD BOXES: clearer edges
+   Slightly darker border + soft shadow so the white cards stand out from the page background.
+   (dashboard.css is scoped under .dashboard-page, so the same prefix is used here to override it;
+   its :hover rules still apply on top.)
+===================================== */
+
+.dashboard-page .dashboard-stat-card,
+.dashboard-page .secondary-stat-card,
+.dashboard-page .quick-action-card,
+.dashboard-page .dashboard-panel {
+    border-color: #dde3ec;
+    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.06);
+}
+
+/* Coloured strip on top of the 4 main dashboard stat cards, in the same colour as each card's icon.
+   A pseudo-element is used so the hover border/shadow from dashboard.css still works. */
+.dashboard-page .dashboard-stat-card.stat-accent {
+    position: relative;
+    overflow: hidden;
+}
+
+.dashboard-page .dashboard-stat-card.stat-accent::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--accent, #3972df);
+}
+
+.dashboard-page .stat-accent.blue { --accent: #3972df; }
+.dashboard-page .stat-accent.purple { --accent: #8254d8; }
+.dashboard-page .stat-accent.green { --accent: #249966; }
+.dashboard-page .stat-accent.orange { --accent: #e58b35; }

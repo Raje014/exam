@@ -737,3 +737,75 @@
         height: 29px;
     }
 }
+
+/* ATTENDANCE TABLE - FIT WITHOUT HORIZONTAL SCROLL */
+
+.attendance-panel .table-responsive {
+    overflow-x: hidden;
+}
+
+.attendance-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+    white-space: normal !important;
+}
+
+.attendance-table thead th {
+    padding: 13px 8px;
+    font-size: 9px;
+}
+
+.attendance-table tbody td {
+    padding: 13px 8px;
+    font-size: 10px;
+    overflow-wrap: anywhere;
+}
+
+/* Column widths */
+
+.attendance-table th:nth-child(1),
+.attendance-table td:nth-child(1) {
+    width: 19%;
+}
+
+.attendance-table th:nth-child(2),
+.attendance-table td:nth-child(2) {
+    width: 19%;
+}
+
+.attendance-table th:nth-child(3),
+.attendance-table td:nth-child(3) {
+    width: 12%;
+}
+
+.attendance-table th:nth-child(4),
+.attendance-table td:nth-child(4) {
+    width: 16%;
+}
+
+.attendance-table th:nth-child(5),
+.attendance-table td:nth-child(5) {
+    width: 17%;
+}
+
+.attendance-table th:nth-child(6),
+.attendance-table td:nth-child(6) {
+    width: 17%;
+}
+
+.attendance-table .candidate-cell {
+    gap: 5px;
+    min-width: 0;
+}
+
+.attendance-table .candidate-cell span {
+    overflow-wrap: anywhere;
+}
+
+.attendance-table .status-pill,
+.attendance-table .method-pill {
+    white-space: normal;
+    font-size: 9px;
+    padding: 5px 6px;
+}

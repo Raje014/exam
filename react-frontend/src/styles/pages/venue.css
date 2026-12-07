@@ -1,0 +1,78 @@
+/* Venue page specific styles (shared styles live in crud.css) */
+
+.venue-name-cell {
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.venue-location-cell strong {
+    display: block;
+    color: #293548;
+    font-weight: 600;
+}
+
+.venue-location-cell small {
+    color: #98a2b3;
+    font-size: 11px;
+}
+
+.venue-address-cell {
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #6b7686 !important;
+}
+
+.venue-candidate-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: #f3f6fa;
+    color: #344054;
+    font-weight: 600;
+}
+
+.venue-candidate-count.zero {
+    color: #98a2b3;
+}
+
+.venue-location-hint {
+    margin-top: -6px;
+}
+
+.venue-location-hint a {
+    color: #1579f6;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.venue-active-switch {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid #e7ebf1;
+    border-radius: 8px;
+    background: #fafbfd;
+}
+
+.venue-active-switch .form-check-input {
+    margin: 0;
+    width: 2.4em;
+    height: 1.25em;
+    cursor: pointer;
+}
+
+.venue-active-switch .form-check-label {
+    font-size: 13px;
+    color: #344054;
+    cursor: pointer;
+}
+
+#venueAddress {
+    resize: vertical;
+    min-height: 42px;
+}

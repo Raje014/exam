@@ -1,0 +1,811 @@
+
+/* =========================================
+   DASHBOARD HEADER
+========================================= */
+
+.dashboard-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.dashboard-header h4 {
+    color: #202b3c;
+    font-size: 21px;
+    font-weight: 700;
+    margin: 0 0 6px;
+}
+
+.dashboard-header p {
+    color: #8791a2;
+    font-size: 12px;
+    margin: 0;
+}
+
+.dashboard-date {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    background: #fff;
+    border: 1px solid #e8ebf1;
+    border-radius: 9px;
+    padding: 10px 14px;
+    color: #667085;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+
+/* =========================================
+   COMMON ICONS
+========================================= */
+
+.stat-icon {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    font-size: 18px;
+}
+
+.stat-icon.blue,
+.metric-icon.blue {
+    background: #edf3ff;
+    color: #3972df;
+}
+
+.stat-icon.purple,
+.metric-icon.purple {
+    background: #f3edff;
+    color: #8254d8;
+}
+
+.stat-icon.green,
+.metric-icon.green {
+    background: #eaf8f1;
+    color: #249966;
+}
+
+.stat-icon.orange,
+.metric-icon.orange {
+    background: #fff3e7;
+    color: #e58b35;
+}
+
+
+/* =========================================
+   PRIMARY STATISTICS
+========================================= */
+
+.dashboard-stats {
+    margin-bottom: 14px;
+}
+
+.dashboard-stat-card {
+    height: 100%;
+    background: #fff;
+    border: 1px solid #e9edf3;
+    border-radius: 12px;
+    padding: 19px;
+    transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.dashboard-stat-card:hover {
+    border-color: #cbd9f3;
+    box-shadow: 0 5px 18px rgba(25, 45, 80, .05);
+}
+
+.stat-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.stat-top > span {
+    color: #707b8e;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.dashboard-stat-card h3 {
+    color: #202b3c;
+    font-size: 27px;
+    font-weight: 700;
+    margin: 15px 0 4px;
+}
+
+.dashboard-stat-card p {
+    color: #98a1af;
+    font-size: 11px;
+    margin: 0;
+}
+
+
+/* =========================================
+   SECONDARY STATISTICS
+========================================= */
+
+.dashboard-secondary {
+    margin-bottom: 27px;
+}
+
+.secondary-stat-card {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 15px 18px;
+    background: #fff;
+    border: 1px solid #e9edf3;
+    border-radius: 11px;
+}
+
+.secondary-stat-card span {
+    display: block;
+    color: #8791a2;
+    font-size: 11px;
+    margin-bottom: 4px;
+}
+
+.secondary-stat-card h5 {
+    color: #273449;
+    font-size: 19px;
+    font-weight: 700;
+    margin: 0;
+}
+
+
+/* =========================================
+   SECTION HEADING
+========================================= */
+
+.dashboard-section-heading {
+    margin-bottom: 13px;
+}
+
+.dashboard-section-heading h5 {
+    color: #263247;
+    font-size: 15px;
+    font-weight: 700;
+    margin: 0 0 4px;
+}
+
+.dashboard-section-heading p {
+    color: #929bab;
+    font-size: 11px;
+    margin: 0;
+}
+
+
+/* =========================================
+   QUICK ACTIONS
+========================================= */
+
+.dashboard-quick-actions {
+    margin-bottom: 26px;
+}
+
+.quick-action-card {
+    min-height: 78px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 14px;
+    color: #30394a;
+    text-decoration: none;
+    background: #fff;
+    border: 1px solid #e9edf3;
+    border-radius: 11px;
+    transition: all .2s ease;
+}
+
+.quick-action-card:hover {
+    color: #2863d7;
+    border-color: #c7d7f5;
+    box-shadow: 0 5px 16px rgba(25, 45, 80, .05);
+    transform: translateY(-2px);
+}
+
+.quick-action-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.quick-action-content h6 {
+    color: #30394a;
+    font-size: 12px;
+    font-weight: 650;
+    margin: 0 0 4px;
+}
+
+.quick-action-card:hover h6 {
+    color: #2863d7;
+}
+
+.quick-action-content p {
+    color: #929bab;
+    font-size: 10px;
+    margin: 0;
+}
+
+.quick-arrow {
+    color: #9aa4b3;
+    font-size: 13px;
+}
+
+
+/* =========================================
+   MAIN DASHBOARD PANELS
+========================================= */
+
+.dashboard-main-section {
+    margin-bottom: 25px;
+}
+
+.dashboard-panel {
+    height: 100%;
+    min-height: 370px;
+    background: #fff;
+    border: 1px solid #e8ebf1;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.panel-header {
+    min-height: 76px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 17px 19px;
+    border-bottom: 1px solid #edf0f4;
+}
+
+.panel-header h5 {
+    color: #263247;
+    font-size: 14px;
+    font-weight: 700;
+    margin: 0 0 5px;
+}
+
+.panel-header p {
+    color: #929bab;
+    font-size: 10px;
+    margin: 0;
+}
+
+.panel-link {
+    color: #3470df;
+    font-size: 11px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.panel-link:hover {
+    color: #194fb5;
+}
+
+
+/* =========================================
+   ATTENDANCE TABLE
+========================================= */
+
+.attendance-panel .table-responsive {
+    width: 100%;
+}
+
+.attendance-table {
+    min-width: 690px;
+    white-space: nowrap;
+}
+
+.attendance-table thead th {
+    background: #fafbfc;
+    color: #8993a3;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .35px;
+    text-transform: uppercase;
+    padding: 13px 12px;
+    border-bottom: 1px solid #edf0f4;
+}
+
+.attendance-table tbody td {
+    color: #667085;
+    font-size: 10px;
+    font-weight: 500;
+    padding: 13px 12px;
+    border-bottom: 1px solid #f0f2f5;
+    vertical-align: middle;
+}
+
+.attendance-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.attendance-table tbody tr:hover {
+    background: #fbfcff;
+}
+
+.candidate-cell {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #344054;
+    font-weight: 650;
+}
+
+.candidate-avatar {
+    width: 29px;
+    height: 29px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: #edf3ff;
+    color: #3972df;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+
+/* =========================================
+   ATTENDANCE STATUS
+========================================= */
+
+.status-pill,
+.method-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 9px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+}
+
+.status-pill.present {
+    background: #eaf8f0;
+    color: #208957;
+}
+
+.status-pill.present .status-dot {
+    background: #26a269;
+}
+
+.status-pill.absent {
+    background: #fff0ef;
+    color: #d34d48;
+}
+
+.status-pill.absent .status-dot {
+    background: #e45d56;
+}
+
+.status-pill.pending {
+    background: #fff6e8;
+    color: #c48524;
+}
+
+.status-pill.pending .status-dot {
+    background: #e5a43b;
+}
+
+
+/* =========================================
+   FACE MATCH METHOD
+========================================= */
+
+.method-pill.face-match {
+    background: #eaf8f0;
+    color: #218957;
+}
+
+.method-pill.face-mismatch {
+    background: #fff0ef;
+    color: #d34d48;
+}
+
+.method-pill.manual {
+    background: #f1f3f6;
+    color: #667085;
+}
+
+
+/* =========================================
+   CURRENT EXAM CARD
+========================================= */
+
+.current-exam-panel {
+    padding-bottom: 10px;
+}
+
+.current-exam-header-icon {
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #edf3ff;
+    color: #3972df;
+    border-radius: 9px;
+    font-size: 16px;
+}
+
+.current-exam-content {
+    padding: 18px;
+}
+
+.current-exam-code {
+    margin-bottom: 4px;
+}
+
+.current-exam-code span {
+    display: block;
+    color: #929bab;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .7px;
+    margin-bottom: 5px;
+}
+
+.current-exam-code h2 {
+    color: #263247;
+    font-size: 27px;
+    font-weight: 750;
+    margin: 0;
+}
+
+.current-exam-name {
+    color: #657187;
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 5px;
+}
+
+.exam-status-row {
+    margin-top: 12px;
+    margin-bottom: 18px;
+}
+
+.exam-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 9px;
+    font-weight: 700;
+}
+
+.exam-status > span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+}
+
+.exam-status.ongoing {
+    background: #eaf8f0;
+    color: #218957;
+}
+
+.exam-status.ongoing > span {
+    background: #249966;
+}
+
+.exam-status.upcoming {
+    background: #fff5e7;
+    color: #c38425;
+}
+
+.exam-status.upcoming > span {
+    background: #e5a43b;
+}
+
+
+/* =========================================
+   EXAM DATES
+========================================= */
+
+.exam-date-box {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 12px;
+    background: #f8faff;
+    border: 1px solid #edf1f8;
+    border-radius: 9px;
+    margin-bottom: 17px;
+}
+
+.exam-date-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.exam-date-item > i {
+    color: #3972df;
+    font-size: 15px;
+}
+
+.exam-date-item span {
+    display: block;
+    color: #929bab;
+    font-size: 9px;
+    margin-bottom: 4px;
+}
+
+.exam-date-item strong {
+    display: block;
+    color: #344054;
+    font-size: 10px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+
+/* =========================================
+   EXAM METRICS
+========================================= */
+
+.exam-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 11px;
+}
+
+.exam-metric {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    padding: 11px 9px;
+    border: 1px solid #edf0f4;
+    border-radius: 9px;
+}
+
+.metric-icon {
+    width: 33px;
+    height: 33px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.exam-metric span {
+    display: block;
+    color: #929bab;
+    font-size: 9px;
+    margin-bottom: 3px;
+}
+
+.exam-metric h4 {
+    color: #263247;
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0;
+}
+
+
+/* =========================================
+   SLOT SUMMARY
+========================================= */
+
+.exam-slot-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 13px;
+    padding: 11px 12px;
+    background: #f8faff;
+    border-radius: 8px;
+    color: #667085;
+    font-size: 10px;
+}
+
+.exam-slot-summary i {
+    color: #3972df;
+    font-size: 14px;
+}
+
+.exam-slot-summary strong {
+    color: #263247;
+    font-size: 13px;
+    margin-left: auto;
+}
+
+
+/* =========================================
+   EMPTY STATES
+========================================= */
+
+.dashboard-empty {
+    min-height: 210px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 25px 15px;
+    text-align: center;
+}
+
+.dashboard-empty > i {
+    color: #b5c2d6;
+    font-size: 31px;
+    margin-bottom: 12px;
+}
+
+.dashboard-empty p {
+    color: #475467;
+    font-size: 12px;
+    font-weight: 650;
+    margin: 0 0 5px;
+}
+
+.dashboard-empty span {
+    color: #98a1af;
+    font-size: 10px;
+}
+
+.current-exam-empty {
+    min-height: 300px;
+}
+
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 1199px) {
+    .dashboard-panel {
+        min-height: auto;
+    }
+}
+
+@media (max-width: 767px) {
+
+    .dashboard-header {
+        align-items: flex-start;
+    }
+
+    .dashboard-date {
+        width: 100%;
+    }
+
+    .dashboard-stat-card {
+        padding: 15px;
+    }
+
+    .dashboard-stat-card h3 {
+        font-size: 24px;
+    }
+
+    .secondary-stat-card {
+        padding: 13px;
+    }
+
+    .panel-header {
+        padding: 14px;
+    }
+
+    .current-exam-content {
+        padding: 14px;
+    }
+
+    .dashboard-quick-actions {
+        margin-bottom: 20px;
+    }
+}
+
+@media (max-width: 420px) {
+
+    .exam-date-box {
+        grid-template-columns: 1fr;
+    }
+
+    .exam-metrics {
+        gap: 8px;
+    }
+
+    .exam-metric {
+        padding: 9px 7px;
+    }
+
+    .metric-icon {
+        width: 29px;
+        height: 29px;
+    }
+}
+
+/* ATTENDANCE TABLE - FIT WITHOUT HORIZONTAL SCROLL */
+
+.attendance-panel .table-responsive {
+    overflow-x: hidden;
+}
+
+.attendance-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+    white-space: normal !important;
+}
+
+.attendance-table thead th {
+    padding: 13px 8px;
+    font-size: 9px;
+}
+
+.attendance-table tbody td {
+    padding: 13px 8px;
+    font-size: 10px;
+    overflow-wrap: anywhere;
+}
+
+/* Column widths */
+
+.attendance-table th:nth-child(1),
+.attendance-table td:nth-child(1) {
+    width: 19%;
+}
+
+.attendance-table th:nth-child(2),
+.attendance-table td:nth-child(2) {
+    width: 19%;
+}
+
+.attendance-table th:nth-child(3),
+.attendance-table td:nth-child(3) {
+    width: 12%;
+}
+
+.attendance-table th:nth-child(4),
+.attendance-table td:nth-child(4) {
+    width: 16%;
+}
+
+.attendance-table th:nth-child(5),
+.attendance-table td:nth-child(5) {
+    width: 17%;
+}
+
+.attendance-table th:nth-child(6),
+.attendance-table td:nth-child(6) {
+    width: 17%;
+}
+
+.attendance-table .candidate-cell {
+    gap: 5px;
+    min-width: 0;
+}
+
+.attendance-table .candidate-cell span {
+    overflow-wrap: anywhere;
+}
+
+.attendance-table .status-pill,
+.attendance-table .method-pill {
+    white-space: normal;
+    font-size: 9px;
+    padding: 5px 6px;
+}

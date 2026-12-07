@@ -1,0 +1,84 @@
+/* Exam slot page specific styles (shared styles live in crud.css) */
+
+.slot-exam-banner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    margin-bottom: 22px;
+    background: #f2f7ff;
+    border: 1px solid #dbe8ff;
+    border-radius: 12px;
+}
+
+.slot-exam-banner-icon {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: #e1edff;
+    color: #2878df;
+    font-size: 19px;
+    flex-shrink: 0;
+}
+
+.slot-exam-banner-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.slot-exam-banner-text strong {
+    display: block;
+    color: #202b3c;
+    font-size: 14px;
+}
+
+.slot-exam-banner-text span {
+    color: #6b7686;
+    font-size: 12px;
+}
+
+.slot-exam-banner .btn {
+    font-size: 12px;
+    border-radius: 7px;
+    white-space: nowrap;
+}
+
+.slot-exam-cell strong {
+    display: block;
+    color: #293548;
+    font-weight: 600;
+}
+
+.slot-exam-cell small {
+    color: #98a2b3;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+}
+
+.slot-name-pill {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 6px;
+    background: #f3efff;
+    color: #6143d6;
+    font-weight: 600;
+    font-size: 11px;
+}
+
+.slot-time {
+    font-variant-numeric: tabular-nums;
+}
+
+#slotDurationHint:empty,
+#slotExamRange:empty {
+    display: none;
+}
+
+@media (max-width: 650px) {
+    .slot-exam-banner {
+        flex-wrap: wrap;
+    }
+}

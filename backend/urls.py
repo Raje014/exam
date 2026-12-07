@@ -27,6 +27,7 @@ urlpatterns = [
 
     # candidates
     path("candidates/push/", push_candidates, name="push-candidates"),
+    path("candidate-releases/", candidate_release_list, name="candidate-releases"),
     path("invigilator/candidates/",get_invigilator_candidates,name="invigilator-candidates"),
 
     # router login

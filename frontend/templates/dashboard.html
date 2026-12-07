@@ -178,7 +178,7 @@
     </div>
 
     <div class="col-12 col-sm-6 col-xl-3">
-        <a href="/assignments/" class="quick-action-card">
+        <a href="/invigilator-assignments/" class="quick-action-card">
             <div class="stat-icon orange">
                 <i class="bi bi-diagram-3"></i>
             </div>
@@ -216,12 +216,12 @@
 
                     <thead>
                         <tr>
-                            <th>Candidate</th>
                             <th>Register No.</th>
+                            <th>Candidate</th>
                             <th>Exam</th>
                             <th>Venue</th>
                             <th>Attendance</th>
-                            <th>Method</th>
+                            <!-- <th>Method</th> -->
                         </tr>
                     </thead>
 
@@ -230,16 +230,13 @@
                         {% for record in recent_attendance %}
 
                         <tr>
+                            <td>{{ record.candidate.register_number }}</td>
+
                             <td>
                                 <div class="candidate-cell">
-                                    <div class="candidate-avatar">
-                                        {{ record.candidate.name|slice:":1"|upper }}
-                                    </div>
                                     <span>{{ record.candidate.name }}</span>
                                 </div>
                             </td>
-
-                            <td>{{ record.candidate.register_number }}</td>
 
                             <td>
                                 {{ record.slot.exam.exam_code }}
@@ -268,7 +265,7 @@
                                 {% endif %}
                             </td>
 
-                            <td>
+                            <!-- <td>
                                 {% if record.match_status|lower == "matched" %}
                                     <span class="method-pill face-match">
                                         <i class="bi bi-person-check"></i>
@@ -285,7 +282,7 @@
                                         Manual
                                     </span>
                                 {% endif %}
-                            </td>
+                            </td> -->
                         </tr>
 
                         {% empty %}
@@ -372,8 +369,8 @@
                                 <i class="bi bi-file-earmark-text"></i>
                             </div>
                             <div>
-                                <span>Posts</span>
-                                <h4>{{ current_exam.total_posts }}</h4>
+                                <span>Slot</span>
+                                <h4>{{ current_exam.total_slots }}</h4>
                             </div>
                         </div>
 
@@ -409,11 +406,11 @@
 
                     </div>
 
-                    <div class="exam-slot-summary">
+                    <!-- <div class="exam-slot-summary">
                         <i class="bi bi-clock-history"></i>
                         <span>Total Exam Slots</span>
                         <strong>{{ current_exam.total_slots }}</strong>
-                    </div>
+                    </div> -->
 
                 </div>
 

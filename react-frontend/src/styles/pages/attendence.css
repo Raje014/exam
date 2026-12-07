@@ -1,0 +1,110 @@
+/* Attendance page specific styles (shared styles live in crud.css) */
+
+.att-last-updated {
+    color: #8a94a3;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+/* Five stat cards */
+.att-stats {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.stat-icon.red {
+    background: #fff0f0;
+    color: #dc5555;
+}
+
+/* Five filters + reset */
+.att-filters {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) auto;
+}
+
+/* Table cells */
+.att-table {
+    min-width: 1200px;
+}
+
+/* Blue reset button */
+.att-filters .att-reset-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    justify-content: center;
+}
+
+.att-two-line strong {
+    display: block;
+    color: #293548;
+    font-weight: 600;
+}
+
+.att-two-line div {
+    color: #344054;
+}
+
+.att-two-line small {
+    display: block;
+    color: #98a2b3;
+    font-size: 11px;
+}
+
+.att-register {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.crud-badge.red {
+    background: #fff0f0;
+    color: #c93b3b;
+}
+
+.att-device {
+    display: inline-block;
+    max-width: 160px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #f3f6fa;
+    color: #536174;
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (max-width: 1440px) {
+    /* Exam, Date, Slot, Venue / Attendance, Face Match, Reset */
+    .att-filters {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .att-filters .filter-actions {
+        grid-column: auto;
+    }
+}
+
+@media (max-width: 1100px) {
+    .att-stats {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 650px) {
+    .att-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .att-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .att-filters .filter-actions {
+        grid-column: auto;
+    }
+
+    .att-last-updated {
+        display: none;
+    }
+}

@@ -243,3 +243,19 @@ def get_invigilator_candidates(request):
         "invigilator": invigilator.invigilator_id,
         "assignments": result
     })
+
+# release status of every exam slot (read-only), used by the React push candidates page.
+# Same data that frontend/views.py push_candidates_page passes to push_candidate.html.
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def candidate_release_list(request):
+    releases = [
+        {
+            "exam": r["exam_id"],
+            "slot": r["slot_id"],
+            "is_released": r["is_released"],
+            "released_at": r["released_at"],
+        }
+        for r in CandidateRelease.objects.values("exam_id", "slot_id", "is_released", "released_at")
+    ]
+    return Response(releases)
