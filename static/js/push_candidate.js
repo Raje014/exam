@@ -1,7 +1,8 @@
 (function () {
     const {
         $, escapeHTML, getList, apiRequest, toast, formatDate, formatTime, todayISO,
-        compareValues, updateSortIcons, renderPagination, bindPaginationControls, setBusy, debounce
+        compareValues, updateSortIcons, renderPagination, bindPaginationControls, setBusy, debounce,
+        slotDate, slotName
     } = window.Crud;
     const { weekday, sameId } = window.AssignRules;
 
@@ -10,6 +11,7 @@
         slots: "/api/exam-slots/",
         venues: "/api/venues/",
         candidates: "/api/candidates/",
+        allocations: "/api/candidate-allocations/?is_active=true",
         assignments: "/api/invigilator-assignments/",
         push: "/api/candidates/push/"
     };
@@ -18,6 +20,7 @@
     let slots = [];
     let venues = [];
     let candidates = [];
+    let allocations = [];       // CandidateAllocation: candidate -> slot, venue, hall
     let assignments = [];
     let listing = null;         // { type, row } shown in the count popup
     let releases = JSON.parse(document.getElementById("releaseData")?.textContent || "[]");
@@ -34,10 +37,21 @@
 
     const byId = (list, id) => list.find(item => sameId(item.id, id));
 
+    // "completed" only when the mobile app has submitted the slot
+    // (ExamSlot.status from the backend); never worked out from the date.
     function scheduleOf(slot, today = todayISO()) {
-        if (slot.date === today) return "today";
-        return slot.date > today ? "upcoming" : "completed";
+        if (slot.status === "COMPLETED") return "completed";
+        const date = slotDate(slot);
+        if (date === today) return "today";
+        return date > today ? "upcoming" : "active";
     }
+
+    const SCHEDULE_BADGE = {
+        today: { css: "orange", label: "Today" },
+        upcoming: { css: "blue", label: "Upcoming" },
+        active: { css: "orange", label: "Active" },
+        completed: { css: "green", label: "Completed" }
+    };
 
     function formatDateTime(value) {
         if (!value) return "";
@@ -53,8 +67,18 @@
 
     // Build one row per slot with everything the table and review modal need.
     function buildRows() {
+        const candidateById = new Map(candidates.map(c => [String(c.id), c]));
+
         rows = slots.map(slot => {
-            const slotCandidates = candidates.filter(c => sameId(c.slot, slot.id));
+            // One entry per allocated candidate, carrying its venue and hall.
+            const slotCandidates = allocations
+                .filter(a => sameId(a.slot, slot.id))
+                .map(a => ({
+                    ...(candidateById.get(String(a.candidate)) || { id: a.candidate }),
+                    allocation_id: a.id,
+                    venue: a.venue,
+                    hall: a.hall
+                }));
             const slotAssignments = assignments.filter(a => sameId(a.slot, slot.id) && a.is_active);
             const venueIds = [...new Set(slotCandidates.map(c => String(c.venue)))];
             const release = releaseFor(slot);
@@ -81,11 +105,12 @@
 
     async function loadData() {
         try {
-            const [examData, slotData, venueData, candidateData, assignmentData] = await Promise.all([
+            const [examData, slotData, venueData, candidateData, allocationData, assignmentData] = await Promise.all([
                 apiRequest(API.exams),
                 apiRequest(API.slots),
                 apiRequest(API.venues),
                 apiRequest(API.candidates),
+                apiRequest(API.allocations),
                 apiRequest(API.assignments)
             ]);
 
@@ -93,6 +118,7 @@
             slots = getList(slotData);
             venues = getList(venueData);
             candidates = getList(candidateData);
+            allocations = getList(allocationData);
             assignments = getList(assignmentData);
 
             buildRows();
@@ -162,13 +188,13 @@
 
         const filtered = rows.filter(r => {
             if (examId && !sameId(r.slot.exam, examId)) return false;
-            if (date && r.slot.date !== date) return false;
+            if (date && slotDate(r.slot) !== date) return false;
             if (slotId && !sameId(r.slot.id, slotId)) return false;
             if (status && r.status !== status) return false;
             if (schedule && scheduleOf(r.slot, today) !== schedule) return false;
             if (search) {
-                const text = [r.exam?.exam_name, r.exam?.exam_code, r.slot.slot_name,
-                    r.slot.date, formatDate(r.slot.date)].join(" ").toLowerCase();
+                const text = [r.exam?.exam_name, r.exam?.exam_code, slotName(r.slot),
+                    slotDate(r.slot), formatDate(slotDate(r.slot)), r.exam?.exam_date].join(" ").toLowerCase();
                 if (!text.includes(search)) return false;
             }
             return true;
@@ -178,7 +204,7 @@
             const value = r => {
                 switch (view.sortField) {
                     case "exam": return r.exam?.exam_name || "";
-                    case "slot": return `${r.slot.date} ${r.slot.start_time}`;
+                    case "slot": return `${slotDate(r.slot)} ${r.slot.start_time}`;
                     case "candidates": return r.candidates.length;
                     case "venues": return r.venueIds.length;
                     case "invigilators": return r.invigilatorCount;
@@ -257,7 +283,7 @@
 
         tbody.innerHTML = filtered.slice(start, end).map((r, index) => {
             const schedule = scheduleOf(r.slot, today);
-            const badge = { today: "orange", upcoming: "blue", completed: "grey" }[schedule];
+            const badge = SCHEDULE_BADGE[schedule];
             const staffing = r.candidates.length && r.unstaffed.length
                 ? `<small class="push-unstaffed"><i class="bi bi-exclamation-triangle"></i> ${r.unstaffed.length} venue(s) unstaffed</small>` : "";
 
@@ -269,9 +295,9 @@
                         <small>${escapeHTML(r.exam?.exam_code || "")}</small>
                     </td>
                     <td class="push-slot-cell">
-                        <div>${escapeHTML(formatDate(r.slot.date))} (${escapeHTML(weekday(r.slot.date))})
-                            <span class="crud-badge ${badge} ms-1">${schedule[0].toUpperCase()}${schedule.slice(1)}</span></div>
-                        <small>${escapeHTML(r.slot.slot_name)} · ${escapeHTML(formatTime(r.slot.start_time))} – ${escapeHTML(formatTime(r.slot.end_time))}</small>
+                        <div>${escapeHTML(formatDate(slotDate(r.slot)))} (${escapeHTML(weekday(slotDate(r.slot)))})
+                            <span class="crud-badge ${badge.css} ms-1">${badge.label}</span></div>
+                        <small>${escapeHTML(slotName(r.slot))} · ${escapeHTML(formatTime(r.slot.start_time))} – ${escapeHTML(formatTime(r.slot.end_time))}</small>
                     </td>
                     <td>${countLink(r.candidates.length, "bi-people", "View these candidates",
                         `/candidates/?exam_id=${r.slot.exam}&slot_id=${r.slot.id}`)}</td>
@@ -298,7 +324,7 @@
 
         $("reviewTitle").textContent = r.exam?.exam_name || "Review & Push";
         $("reviewSubtitle").textContent =
-            `${formatDate(r.slot.date)} (${weekday(r.slot.date)}) · ${r.slot.slot_name} ` +
+            `${formatDate(slotDate(r.slot))} (${weekday(slotDate(r.slot))}) · ${slotName(r.slot)} ` +
             `(${formatTime(r.slot.start_time)} – ${formatTime(r.slot.end_time)})`;
 
         const noPhoto = r.candidates.filter(c => !c.photo).length;
@@ -401,7 +427,7 @@
             });
 
             reviewModal.hide();
-            toast(`${data.candidate_count ?? r.candidates.length} candidate(s) released for ${r.exam?.exam_name || "the exam"} · ${r.slot.slot_name}.`, "success");
+            toast(`${data.candidate_count ?? r.candidates.length} candidate(s) released for ${r.exam?.exam_name || "the exam"} · ${slotName(r.slot)}.`, "success");
             await loadData();
         } catch (error) {
             toast(error.message);
@@ -438,7 +464,7 @@
 
         $("listModalTitle").textContent = `${config.title} · ${row.exam?.exam_name || ""}`;
         $("listModalSubtitle").textContent =
-            `${formatDate(row.slot.date)} (${weekday(row.slot.date)}) · ${row.slot.slot_name} ` +
+            `${formatDate(slotDate(row.slot))} (${weekday(slotDate(row.slot))}) · ${slotName(row.slot)} ` +
             `(${formatTime(row.slot.start_time)} – ${formatTime(row.slot.end_time)})`;
         $("listModalHead").innerHTML = `<tr>${config.head.map(h => `<th>${escapeHTML(h)}</th>`).join("")}</tr>`;
         $("listSearch").value = "";

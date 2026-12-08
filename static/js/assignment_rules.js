@@ -3,7 +3,7 @@
  * Used by invigilator.js (mapping tab) and invigilator_assignment.js.
  */
 (function () {
-    const { formatDate, formatTime, todayISO } = window.Crud;
+    const { formatDate, formatTime, todayISO, slotDate, slotName } = window.Crud;
 
     function weekday(iso) {
         return new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short" });
@@ -12,7 +12,7 @@
     // "04 Dec 2026 (Fri) · Forenoon (10:00 am – 12:30 pm)"
     function slotLabel(slot) {
         if (!slot) return "-";
-        return `${formatDate(slot.date)} (${weekday(slot.date)}) · ${slot.slot_name} ` +
+        return `${formatDate(slotDate(slot))} (${weekday(slotDate(slot))}) · ${slotName(slot)} ` +
             `(${formatTime(slot.start_time)} – ${formatTime(slot.end_time)})`;
     }
 
@@ -48,12 +48,12 @@
                 return { kind: "busy", assignment: a, message: `On duty at ${venueName(a.venue)} in this slot` };
             }
             const other = slots.find(s => sameId(s.id, a.slot));
-            if (other && other.date === slot.date &&
+            if (other && slotDate(other) === slotDate(slot) &&
                 hhmm(slot.start_time) < hhmm(other.end_time) && hhmm(slot.end_time) > hhmm(other.start_time)) {
                 return {
                     kind: "overlap",
                     assignment: a,
-                    message: `Overlaps ${other.slot_name} at ${venueName(a.venue)}`
+                    message: `Overlaps ${slotName(other)} at ${venueName(a.venue)}`
                 };
             }
         }
@@ -61,7 +61,7 @@
     }
 
     function isToday(slot) {
-        return slot && slot.date === todayISO();
+        return slot && slotDate(slot) === todayISO();
     }
 
     window.AssignRules = { slotLabel, weekday, findConflict, isToday, sameId };

@@ -1,13 +1,18 @@
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import (
+    api_view,
+    permission_classes,
+    authentication_classes
+)
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
+
 from django.utils import timezone
-from rest_framework.decorators import *
+
 from backend.authentication import *
 from backend.models import *
+# POST: Push candidates
 
-# post request
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def push_candidates(request):
@@ -41,11 +46,14 @@ def push_candidates(request):
             status=status.HTTP_404_NOT_FOUND
         )
 
-    candidate_count = Candidate.objects.filter(
-        exam=exam,
-        slot=slot
+    # Count candidates allocated to this exam and slot
+    candidate_count = CandidateAllocation.objects.filter(
+        slot=slot,
+        slot__exam=exam,
+        is_active=True
     ).count()
 
+    # Release candidates
     release, created = CandidateRelease.objects.update_or_create(
         exam=exam,
         slot=slot,
@@ -56,206 +64,250 @@ def push_candidates(request):
     )
 
     return Response({
-        "message": "Candidates pushed successfully",
-        "exam_id": exam.id,
-        "exam_name": exam.exam_name,
-        "slot_id": slot.id,
-        "slot_name": slot.slot_name,
-        "candidate_count": candidate_count,
-        "released": release.is_released,
-        "released_at": release.released_at
-    })
 
-# get reuqest
+        "message": "Candidates pushed successfully",
+
+        "exam_id": exam.id,
+
+        "exam_name": exam.exam_name,
+
+        "slot_id": slot.id,
+
+        "session": slot.session,
+
+        "candidate_count": candidate_count,
+
+        "released": release.is_released,
+
+        "released_at": release.released_at
+
+    }, status=status.HTTP_200_OK)
+
+
+
+# GET: Candidates assigned to the logged-in invigilator (today)
+#
+# Response shape:
+# {
+#   "invigilator": {...},
+#   "date": "2026-12-07",
+#   "assignment_count": 1,
+#   "assignments": [
+#     {
+#       "assignment_id", "exam": {...}, "slot": {...},
+#       "location": {state, district, center, venue},
+#       "is_released", "summary": {total, present, absent, pending},
+#       "halls": [ {hall_id, hall_no, candidate_count, candidates: [...]} ]
+#     }
+#   ]
+# }
+
+
+def _attendance_data(attendance):
+    if attendance is None:
+        return {
+            "is_completed": False,
+            "record_id": None,
+            "status": "PENDING",
+            "match_status": "PENDING",
+            "verified_at": None,
+            "marked_by": None,
+        }
+    return {
+        "is_completed": True,
+        "record_id": attendance.id,
+        "status": attendance.attendance_status,
+        "match_status": attendance.match_status,
+        "verified_at": attendance.verified_at,
+        "marked_by": attendance.invigilator.name,
+    }
+
+
+def _assignment_header(assignment):
+    slot = assignment.slot
+    exam = slot.exam
+    venue = assignment.venue
+    center = venue.center
+    district = center.district
+    state = district.state
+
+    return {
+        "assignment_id": assignment.id,
+
+        "exam": {
+            "id": exam.id,
+            "exam_code": exam.exam_code,
+            "exam_name": exam.exam_name,
+            "subject": exam.subject,
+            "exam_date": exam.exam_date,
+        },
+
+        "slot": {
+            "id": slot.id,
+            "session": slot.session,
+            "start_time": slot.start_time,
+            "end_time": slot.end_time,
+            "status": slot.status,
+            "completed_at": slot.completed_at,
+        },
+
+        "location": {
+            "state": state.state_name,
+            "district": district.district_name,
+            "center": {
+                "id": center.id,
+                "center_code": center.center_code,
+                "center_name": center.center_name,
+            },
+            "venue": {
+                "id": venue.id,
+                "venue_code": venue.venue_code,
+                "venue_name": venue.venue_name,
+                "venue_address": venue.venue_address,
+                "venue_landmark": venue.venue_landmark,
+                "venue_phone": venue.venue_phone,
+            },
+        },
+    }
+
+
 @api_view(["GET"])
 @authentication_classes([InvigilatorJWTAuthentication])
 @permission_classes([IsInvigilatorAuthenticated])
 def get_invigilator_candidates(request):
 
     invigilator = request.user
-
     today = timezone.localdate()
-
     slot_id = request.query_params.get("slot_id")
 
+    # 1. Today's active assignments
     assignments = InvigilatorAssignment.objects.filter(
         invigilator=invigilator,
         is_active=True,
         venue__is_active=True,
-        slot__date=today
+        slot__exam__exam_date=today,
     ).select_related(
-        "venue",
         "slot",
-        "slot__exam"
-    )
+        "slot__exam",
+        "venue",
+        "venue__center",
+        "venue__center__district",
+        "venue__center__district__state",
+        "hall",
+    ).order_by("slot__start_time")
 
     if slot_id:
         assignments = assignments.filter(slot_id=slot_id)
 
-    if not assignments.exists():
-        return Response({
-            "message": "No assignment found for today",
-            "candidates": []
-        })
+    invigilator_data = {
+        "id": invigilator.id,
+        "invigilator_id": invigilator.invigilator_id,
+        "name": invigilator.name,
+    }
+
+    # Slots whose candidates have been pushed
+    released_slot_ids = set(
+        CandidateRelease.objects.filter(
+            slot__in=[a.slot_id for a in assignments],
+            is_released=True,
+        ).values_list("slot_id", flat=True)
+    )
+
+    # Assignments this invigilator has already submitted as COMPLETED
+    submitted_pairs = set(
+        InvigilatorAttendanceSubmission.objects.filter(
+            invigilator=invigilator, is_submitted=True
+        ).values_list("venue_id", "slot_id")
+    )
 
     result = []
 
     for assignment in assignments:
 
-        slot = assignment.slot
-        exam = slot.exam
-        venue = assignment.venue
-
-        release = CandidateRelease.objects.filter(
-            exam=exam,
-            slot=slot,
-            is_released=True
-        ).first()
-
-        if not release:
-            result.append({
-                "assignment_id": assignment.id,
-                "exam_id": exam.id,
-                "exam_name": exam.exam_name,
-                "slot_id": slot.id,
-                "slot_name": slot.slot_name,
-                "venue_id": venue.id,
-                "venue_name": venue.venue_name,
-                "message": "Candidates not yet pushed",
-                "candidate_count": 0,
-                "candidates": []
-            })
-            continue
-
-        # candidates = Candidate.objects.filter(
-        #     exam=exam,
-        #     slot=slot,
-        #     venue=venue
-        # ).order_by("id")
-
-        # candidate_data = []
-
-        # for candidate in candidates:
-
-        #     photo_url = None
-
-        #     if candidate.photo:
-        #         photo_url = request.build_absolute_uri(
-        #             candidate.photo.url
-        #         )
-
-        #     candidate_data.append({
-        #         "id": candidate.id,
-        #         "name": candidate.name,
-        #         "register_number": candidate.register_number,
-        #         "age": candidate.age,
-        #         "gender": candidate.gender,
-        #         "post": candidate.post,
-        #         "photo": photo_url
-        #     })
-
-        # Fetch candidates for this exact exam, venue and slot
-        candidates = list(
-            Candidate.objects.filter(
-                exam=exam,
-                slot=slot,
-                venue=venue
-            ).order_by("id")
+        data = _assignment_header(assignment)
+        data["is_submitted"] = (
+            (assignment.venue_id, assignment.slot_id) in submitted_pairs
+        )
+        data["hall"] = (
+            {"id": assignment.hall.id, "hall_no": assignment.hall.hall_no}
+            if assignment.hall else None
         )
 
-        # Fetch already saved attendance records for these candidates
-        attendance_records = AttendanceVerification.objects.filter(
-            candidate_id__in=[candidate.id for candidate in candidates],
-            slot=slot
-        ).select_related("invigilator")
+        # 2. Candidates not pushed yet
+        if assignment.slot_id not in released_slot_ids:
+            data.update({
+                "is_released": False,
+                "message": "Candidates not yet pushed",
+                "summary": {"total": 0, "present": 0, "absent": 0, "pending": 0},
+                "halls": [],
+            })
+            result.append(data)
+            continue
 
-        # Create a lookup using candidate ID
-        attendance_map = {
-            record.candidate_id: record
-            for record in attendance_records
-        }
+        # 3. Allocations for this slot + venue (+ hall if assigned to one)
+        allocations = CandidateAllocation.objects.filter(
+            slot_id=assignment.slot_id,
+            venue_id=assignment.venue_id,
+            is_active=True,
+        ).select_related(
+            "candidate",
+            "hall",
+            "attendance",
+            "attendance__invigilator",
+        ).order_by("hall__hall_no", "candidate__register_number")
 
-        candidate_data = []
+        if assignment.hall_id:
+            allocations = allocations.filter(hall_id=assignment.hall_id)
 
-        for candidate in candidates:
+        # 4. Group candidates by hall
+        halls = {}
+        summary = {"total": 0, "present": 0, "absent": 0, "pending": 0}
 
-            photo_url = None
+        for allocation in allocations:
+            candidate = allocation.candidate
+            attendance = getattr(allocation, "attendance", None)
+            attendance_data = _attendance_data(attendance)
 
-            if candidate.photo:
-                photo_url = request.build_absolute_uri(
-                    candidate.photo.url
-                )
+            summary["total"] += 1
+            summary[attendance_data["status"].lower()] += 1
 
-            # Check whether attendance already exists
-            attendance = attendance_map.get(candidate.id)
-
-            candidate_data.append({
-
-                "id": candidate.id,
-                "name": candidate.name,
+            hall = halls.setdefault(allocation.hall_id, {
+                "hall_id": allocation.hall_id,
+                "hall_no": allocation.hall.hall_no,
+                "candidate_count": 0,
+                "candidates": [],
+            })
+            hall["candidate_count"] += 1
+            hall["candidates"].append({
+                "allocation_id": allocation.id,
+                "candidate_id": candidate.id,
                 "register_number": candidate.register_number,
-                "age": candidate.age,
-                "gender": candidate.gender,
-                "post": candidate.post,
-                "photo": photo_url,
-
-                # Shared attendance status
-                "is_attendance_completed": attendance is not None,
-
-                "attendance_record_id": (
-                    attendance.id if attendance else None
+                "application_number": candidate.application_number,
+                "name": candidate.name,
+                "father_name": candidate.father_name,
+                "address": candidate.address,
+                "photo": (
+                    request.build_absolute_uri(candidate.photo.url)
+                    if candidate.photo else None
                 ),
-
-                "attendance_status": (
-                    attendance.attendance_status.upper()
-                    if attendance else "PENDING"
-                ),
-
-                "match_status": (
-                    attendance.match_status.upper()
-                    if attendance else "PENDING"
-                ),
-
-                "verified_at": (
-                    attendance.verified_at if attendance else None
-                ),
-
-                "marked_by": (
-                    attendance.invigilator.name if attendance else None
-                )
+                "attendance": attendance_data,
             })
 
-
-        result.append({
-            "exam_id": exam.id,
-            "exam_name": exam.exam_name,
-            "slot_id": slot.id,
-            "slot_name": slot.slot_name,
-            "venue_id": venue.id,
-            "venue_name": venue.venue_name,
+        data.update({
+            "is_released": True,
             "message": "Candidates fetched successfully",
-            "candidate_count": len(candidate_data),
-            "candidates": candidate_data
+            "summary": summary,
+            "halls": list(halls.values()),
         })
+        result.append(data)
 
     return Response({
-        "message": "Today's candidate details fetched",
-        "invigilator": invigilator.invigilator_id,
-        "assignments": result
-    })
-
-# release status of every exam slot (read-only), used by the React push candidates page.
-# Same data that frontend/views.py push_candidates_page passes to push_candidate.html.
-@api_view(["GET"])
-@permission_classes([IsAuthenticated])
-def candidate_release_list(request):
-    releases = [
-        {
-            "exam": r["exam_id"],
-            "slot": r["slot_id"],
-            "is_released": r["is_released"],
-            "released_at": r["released_at"],
-        }
-        for r in CandidateRelease.objects.values("exam_id", "slot_id", "is_released", "released_at")
-    ]
-    return Response(releases)
+        "message": (
+            "Today's candidate details fetched successfully"
+            if result else "No assignment found for today"
+        ),
+        "invigilator": invigilator_data,
+        "date": today,
+        "assignment_count": len(result),
+        "assignments": result,
+    }, status=status.HTTP_200_OK)

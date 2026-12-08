@@ -6,7 +6,7 @@
 {% block breadcrumb %}Overview{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/pages/dashboard.css' %}">
+<link rel="stylesheet" href="{% static 'css/pages/dashboard.css' %}?v=20261207b">
 {% endblock %}
 
 {% block content %}
@@ -89,19 +89,19 @@
 <!-- SECONDARY STATISTICS -->
 <div class="row g-3 dashboard-secondary">
 
-    <div class="col-12 col-md-4">
+    <div class="col-6 col-md-3">
         <div class="secondary-stat-card">
             <div class="stat-icon blue">
                 <i class="bi bi-calendar-event"></i>
             </div>
             <div>
-                <span>Exam Slots</span>
+                <span>Exam Sessions</span>
                 <h5>{{ total_slots }}</h5>
             </div>
         </div>
     </div>
 
-    <div class="col-12 col-md-4">
+    <div class="col-6 col-md-3">
         <div class="secondary-stat-card">
             <div class="stat-icon green">
                 <i class="bi bi-person-check"></i>
@@ -113,14 +113,26 @@
         </div>
     </div>
 
-    <div class="col-12 col-md-4">
+    <div class="col-6 col-md-3">
         <div class="secondary-stat-card">
             <div class="stat-icon purple">
                 <i class="bi bi-geo-alt"></i>
             </div>
             <div>
-                <span>Locations</span>
-                <h5>{{ total_locations }}</h5>
+                <span>Centers <small>· {{ total_districts }} district{{ total_districts|pluralize }}</small></span>
+                <h5>{{ total_centers }}</h5>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-3">
+        <div class="secondary-stat-card">
+            <div class="stat-icon orange">
+                <i class="bi bi-door-open"></i>
+            </div>
+            <div>
+                <span>Halls</span>
+                <h5>{{ total_halls }}</h5>
             </div>
         </div>
     </div>
@@ -218,32 +230,36 @@
                         <tr>
                             <th>Register No.</th>
                             <th>Candidate</th>
-                            <th>Exam</th>
-                            <th>Venue</th>
+                            <th>Exam / Session</th>
+                            <th>Venue / Hall</th>
                             <th>Attendance</th>
-                            <!-- <th>Method</th> -->
+                            <th>Face Match</th>
                         </tr>
                     </thead>
 
                     <tbody>
 
                         {% for record in recent_attendance %}
+                        {% with allocation=record.allocation %}
 
                         <tr>
-                            <td>{{ record.candidate.register_number }}</td>
+                            <td>{{ allocation.candidate.register_number }}</td>
 
                             <td>
                                 <div class="candidate-cell">
-                                    <span>{{ record.candidate.name }}</span>
+                                    <span>{{ allocation.candidate.name }}</span>
+                                    <small class="cell-sub">by {{ record.invigilator.name }}</small>
                                 </div>
                             </td>
 
                             <td>
-                                {{ record.slot.exam.exam_code }}
+                                {{ allocation.slot.exam.exam_code }}
+                                <small class="cell-sub">{{ allocation.slot.session }}</small>
                             </td>
 
                             <td>
-                                {{ record.venue.venue_name }}
+                                {{ allocation.venue.venue_name }}
+                                <small class="cell-sub">Hall {{ allocation.hall.hall_no }}</small>
                             </td>
 
                             <td>
@@ -265,26 +281,27 @@
                                 {% endif %}
                             </td>
 
-                            <!-- <td>
-                                {% if record.match_status|lower == "matched" %}
+                            <td>
+                                {% if record.match_status == "MATCHED" %}
                                     <span class="method-pill face-match">
                                         <i class="bi bi-person-check"></i>
-                                        Face Match
+                                        Matched
                                     </span>
-                                {% elif record.match_status|lower == "not_matched" %}
+                                {% elif record.match_status == "MISMATCH" %}
                                     <span class="method-pill face-mismatch">
                                         <i class="bi bi-person-x"></i>
-                                        Face Mismatch
+                                        Mismatch
                                     </span>
                                 {% else %}
                                     <span class="method-pill manual">
                                         <i class="bi bi-person"></i>
-                                        Manual
+                                        Pending
                                     </span>
                                 {% endif %}
-                            </td> -->
+                            </td>
                         </tr>
 
+                        {% endwith %}
                         {% empty %}
 
                         <tr>
@@ -333,13 +350,13 @@
                     </div>
 
                     <div class="exam-status-row">
-                        {% if current_exam.status == "Ongoing" %}
+                        {% if current_exam.status == "Today" %}
                             <span class="exam-status ongoing">
-                                <span></span> Ongoing
+                                <span></span> Today
                             </span>
                         {% else %}
                             <span class="exam-status upcoming">
-                                <span></span> Upcoming
+                                <span></span> Upcoming · in {{ current_exam.days_left }} day{{ current_exam.days_left|pluralize }}
                             </span>
                         {% endif %}
                     </div>
@@ -348,18 +365,53 @@
                         <div class="exam-date-item">
                             <i class="bi bi-calendar-event"></i>
                             <div>
-                                <span>Start Date</span>
-                                <strong>{{ current_exam.exam.from_date|date:"d M Y" }}</strong>
+                                <span>Exam Date</span>
+                                <strong>{{ current_exam.exam.exam_date|date:"d M Y, l" }}</strong>
                             </div>
                         </div>
 
                         <div class="exam-date-item">
-                            <i class="bi bi-calendar-check"></i>
+                            <i class="bi bi-book"></i>
                             <div>
-                                <span>End Date</span>
-                                <strong>{{ current_exam.exam.to_date|date:"d M Y" }}</strong>
+                                <span>Subject</span>
+                                <strong>{{ current_exam.exam.subject|default:"—" }}</strong>
                             </div>
                         </div>
+                    </div>
+
+                    <!-- SESSION-WISE ATTENDANCE -->
+                    <div class="session-list">
+                        {% for item in current_exam.sessions %}
+                        <div class="session-item">
+                            <div class="session-top">
+                                <div>
+                                    <strong>{{ item.slot.session }}</strong>
+                                    <span>{{ item.slot.start_time|time:"h:i A" }} – {{ item.slot.end_time|time:"h:i A" }}</span>
+                                </div>
+                                {% if item.is_released %}
+                                    <span class="status-pill present"><span class="status-dot"></span>Pushed</span>
+                                {% else %}
+                                    <span class="status-pill pending"><span class="status-dot"></span>Not pushed</span>
+                                {% endif %}
+                            </div>
+
+                            <div class="session-progress" title="{{ item.percent }}% marked">
+                                <div class="bar-present" style="width: {% widthratio item.present item.total|default:1 100 %}%"></div>
+                                <div class="bar-absent" style="width: {% widthratio item.absent item.total|default:1 100 %}%"></div>
+                            </div>
+
+                            <div class="session-counts">
+                                <span class="c-present">{{ item.present }} present</span>
+                                <span class="c-absent">{{ item.absent }} absent</span>
+                                <span class="c-pending">{{ item.pending }} pending</span>
+                                <span class="c-total">{{ item.total }} total</span>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div class="session-empty">
+                            No sessions yet. <a href="/exam-slots/">Add a session</a>
+                        </div>
+                        {% endfor %}
                     </div>
 
                     <div class="exam-metrics">
@@ -369,8 +421,8 @@
                                 <i class="bi bi-file-earmark-text"></i>
                             </div>
                             <div>
-                                <span>Slot</span>
-                                <h4>{{ current_exam.total_slots }}</h4>
+                                <span>Halls</span>
+                                <h4>{{ current_exam.total_halls }}</h4>
                             </div>
                         </div>
 
@@ -405,12 +457,6 @@
                         </div>
 
                     </div>
-
-                    <!-- <div class="exam-slot-summary">
-                        <i class="bi bi-clock-history"></i>
-                        <span>Total Exam Slots</span>
-                        <strong>{{ current_exam.total_slots }}</strong>
-                    </div> -->
 
                 </div>
 

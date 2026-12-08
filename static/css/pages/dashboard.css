@@ -809,3 +809,102 @@
     font-size: 9px;
     padding: 5px 6px;
 }
+
+/* =========================================
+   TABLE SUB-TEXT (session, hall, marked by)
+========================================= */
+
+.cell-sub {
+    display: block;
+    margin-top: 2px;
+    font-size: 10px;
+    color: #8a94a6;
+    font-weight: 500;
+}
+
+.candidate-cell .cell-sub {
+    margin-top: 0;
+}
+
+.secondary-stat-card span small {
+    font-size: 10px;
+    color: #8a94a6;
+    font-weight: 500;
+}
+
+
+/* =========================================
+   SESSION-WISE ATTENDANCE (current exam)
+========================================= */
+
+.session-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 14px 0;
+}
+
+.session-item {
+    padding: 10px 12px;
+    border: 1px solid #edf0f5;
+    border-radius: 10px;
+    background: #fafbfd;
+}
+
+.session-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.session-top strong {
+    display: block;
+    font-size: 12px;
+    color: #1f2a44;
+}
+
+.session-top span {
+    font-size: 10px;
+    color: #8a94a6;
+}
+
+.session-progress {
+    display: flex;
+    height: 6px;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #fff1dc;
+}
+
+.session-progress .bar-present {
+    background: #26a269;
+}
+
+.session-progress .bar-absent {
+    background: #e45d56;
+}
+
+.session-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin-top: 6px;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.session-counts .c-present { color: #208957; }
+.session-counts .c-absent  { color: #d34d48; }
+.session-counts .c-pending { color: #c48524; }
+.session-counts .c-total   { color: #667085; margin-left: auto; }
+
+.session-empty {
+    padding: 12px;
+    font-size: 11px;
+    color: #8a94a6;
+    text-align: center;
+    border: 1px dashed #e1e5ec;
+    border-radius: 10px;
+}

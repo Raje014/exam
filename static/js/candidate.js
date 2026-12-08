@@ -2,39 +2,51 @@
     const {
         $, escapeHTML, getList, apiRequest, toast, formatDate, formatTime,
         clearFieldErrors, showFieldError, mapServerErrors, compareValues,
-        updateSortIcons, renderPagination, bindPaginationControls, setBusy, debounce
+        updateSortIcons, renderPagination, bindPaginationControls, setBusy, debounce,
+        slotDate, slotName, weekday
     } = window.Crud;
     const Bulk = window.Bulk;
 
-    const CANDIDATE_API = "/api/candidates/";
-    const EXAM_API = "/api/exams/";
-    const SLOT_API = "/api/exam-slots/";
-    const VENUE_API = "/api/venues/";
+    const API = {
+        candidates: "/api/candidates/",
+        allocations: "/api/candidate-allocations/",
+        exams: "/api/exams/",
+        slots: "/api/exam-slots/",
+        venues: "/api/venues/",
+        halls: "/api/halls/",
+        centers: "/api/centers/"
+    };
+    const CANDIDATE_API = API.candidates;
 
     const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
     const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
-    const REGISTER_LENGTH = 12;   // register numbers must be exactly 12 characters
+    const MAX_REGISTER_LENGTH = 50;   // Candidate.register_number max_length
 
     const SAVE_LABEL = `<i class="bi bi-check-lg"></i> Save Candidate`;
     const UPDATE_LABEL = `<i class="bi bi-check-lg"></i> Update Candidate`;
     const DELETE_LABEL = `<i class="bi bi-trash3"></i> Delete Candidate`;
 
+    // Server field -> form input (for showing API validation errors)
     const FIELD_MAP = {
         name: "candidateName",
         register_number: "candidateRegister",
-        age: "candidateAge",
-        gender: "candidateGender",
-        post: "candidatePost",
+        application_number: "candidateApplication",
+        father_name: "candidateFather",
+        address: "candidateAddress",
         exam: "candidateExam",
         slot: "candidateSlot",
         venue: "candidateVenue",
+        hall: "candidateHall",
         photo: "candidatePhoto"
     };
 
     let candidates = [];
+    let allocations = [];
     let exams = [];
     let slots = [];
     let venues = [];
+    let halls = [];
+    let centers = [];
 
     let pendingDeleteId = null;
     let viewingId = null;
@@ -52,13 +64,24 @@
     const getExam = id => byId(exams, id);
     const getSlot = id => byId(slots, id);
     const getVenue = id => byId(venues, id);
+    const getHall = id => byId(halls, id);
+    const getCenter = id => byId(centers, id);
+
+    // A candidate's allocation (venue, hall, slot). Normally one per candidate.
+    const allocationOf = candidate =>
+        allocations.find(a => String(a.candidate) === String(candidate.id) && a.is_active) ||
+        allocations.find(a => String(a.candidate) === String(candidate.id)) || null;
 
     const slotsForExam = examId => slots
         .filter(slot => String(slot.exam) === String(examId))
-        .sort((a, b) => compareValues(`${a.date} ${a.start_time}`, `${b.date} ${b.start_time}`));
+        .sort((a, b) => compareValues(a.start_time, b.start_time));
+
+    const hallsForVenue = venueId => halls
+        .filter(hall => String(hall.venue) === String(venueId))
+        .sort((a, b) => compareValues(a.hall_no, b.hall_no));
 
     function slotLabel(slot) {
-        return `${formatDate(slot.date)} · ${slot.slot_name} (${formatTime(slot.start_time)} – ${formatTime(slot.end_time)})`;
+        return `${formatDate(slotDate(slot))} · ${slotName(slot)} (${formatTime(slot.start_time)} – ${formatTime(slot.end_time)})`;
     }
 
     function examLabel(exam) {
@@ -69,12 +92,8 @@
         return `${venue.venue_name} (${venue.venue_code})${venue.is_active ? "" : " — inactive"}`;
     }
 
-    function normalizeGender(value) {
-        const v = String(value ?? "").trim().toLowerCase();
-        if (["m", "male"].includes(v)) return "Male";
-        if (["f", "female"].includes(v)) return "Female";
-        if (["o", "other", "others", "transgender"].includes(v)) return "Other";
-        return "";
+    function initials(name) {
+        return String(name || "?").trim().split(/\s+/).slice(0, 2).map(p => p[0]).join("").toUpperCase();
     }
 
     function registerTaken(examId, registerNumber, exceptId = "") {
@@ -98,27 +117,37 @@
 
     async function loadData() {
         $("candidateTableBody").innerHTML =
-            `<tr><td colspan="8" class="crud-empty">Loading candidates...</td></tr>`;
+            `<tr><td colspan="7" class="crud-empty">Loading candidates...</td></tr>`;
 
         try {
-            const [candidateData, examData, slotData, venueData] = await Promise.all([
-                apiRequest(CANDIDATE_API),
-                apiRequest(EXAM_API),
-                apiRequest(SLOT_API),
-                apiRequest(VENUE_API)
-            ]);
+            const [candidateData, allocationData, examData, slotData, venueData, hallData, centerData] =
+                await Promise.all([
+                    apiRequest(API.candidates),
+                    apiRequest(API.allocations),
+                    apiRequest(API.exams),
+                    apiRequest(API.slots),
+                    apiRequest(API.venues),
+                    apiRequest(API.halls),
+                    apiRequest(API.centers)
+                ]);
 
             candidates = getList(candidateData);
+            allocations = getList(allocationData);
             exams = getList(examData).sort((a, b) => compareValues(a.exam_name, b.exam_name));
             slots = getList(slotData);
             venues = getList(venueData).sort((a, b) => compareValues(a.venue_name, b.venue_name));
+            halls = getList(hallData);
+            centers = getList(centerData);
+
+            // Attach the allocation once, so filtering/sorting/rendering stay fast.
+            candidates.forEach(c => { c._allocation = allocationOf(c); });
 
             populateFilters();
             updateStats();
             render();
         } catch (error) {
             $("candidateTableBody").innerHTML =
-                `<tr><td colspan="8" class="crud-empty">${escapeHTML(error.message)}</td></tr>`;
+                `<tr><td colspan="7" class="crud-empty">${escapeHTML(error.message)}</td></tr>`;
             toast(error.message);
         }
     }
@@ -142,7 +171,8 @@
         const exam = getExam($("examFilter").value);
         const examSlots = exam ? slotsForExam(exam.id) : [];
         const slot = examSlots.find(s => String(s.id) === String(selected));
-        Crud.fillDateSelect($("dateFilter"), exam, examSlots, { selected: slot?.date || $("dateFilter").value });
+        Crud.fillDateSelect($("dateFilter"), exam, examSlots,
+            { selected: slot ? slotDate(slot) : $("dateFilter").value, autoSelectSingle: Boolean(slot) });
         populateSlotOnly(selected);
     }
 
@@ -158,10 +188,13 @@
 
     function updateStats() {
         const withPhoto = candidates.filter(c => c.photo).length;
+        const allocated = candidates.filter(c => c._allocation).length;
         $("statTotal").textContent = candidates.length;
         $("statWithPhoto").textContent = withPhoto;
         $("statWithoutPhoto").textContent = candidates.length - withPhoto;
-        $("statVenues").textContent = new Set(candidates.map(c => String(c.venue))).size;
+        $("statAllocated").textContent = allocated;
+        $("statNotAllocated").textContent = candidates.length - allocated
+            ? `${candidates.length - allocated} not allocated` : "all allocated";
     }
 
     // ------------------------------
@@ -173,22 +206,22 @@
         const date = $("dateFilter").value;
         const slotId = $("slotFilter").value;
         const venueId = $("venueFilter").value;
-        // const photo = $("photoFilter").value;
         const search = $("candidateSearch").value.trim().toLowerCase();
 
         const filtered = candidates.filter(c => {
+            const a = c._allocation;
             if (examId && String(c.exam) !== examId) return false;
-            if (date && getSlot(c.slot)?.date !== date) return false;
-            if (slotId && String(c.slot) !== slotId) return false;
-            if (venueId && String(c.venue) !== venueId) return false;
-            // if (photo === "with" && !c.photo) return false;
-            // if (photo === "without" && c.photo) return false;
+            if (date && slotDate(getSlot(a?.slot)) !== date) return false;
+            if (slotId && String(a?.slot) !== slotId) return false;
+            if (venueId && String(a?.venue) !== venueId) return false;
 
             if (search) {
                 const exam = getExam(c.exam);
-                const examName = exam?.exam_name || "";
-                const examCode = exam?.exam_code || "";
-                const text = `${c.name} ${c.register_number} ${examName} ${examCode}`.toLowerCase();
+                const venue = getVenue(a?.venue);
+                const text = [
+                    c.name, c.register_number, c.application_number, c.father_name,
+                    exam?.exam_name, exam?.exam_code, venue?.venue_name, getHall(a?.hall)?.hall_no
+                ].join(" ").toLowerCase();
                 if (!text.includes(search)) return false;
             }
             return true;
@@ -196,13 +229,13 @@
 
         if (view.sortField) {
             const value = c => {
+                const a = c._allocation;
                 switch (view.sortField) {
                     case "exam": return getExam(c.exam)?.exam_name || "";
-                    case "venue": return getVenue(c.venue)?.venue_name || "";
-                    case "date":
+                    case "venue": return `${getVenue(a?.venue)?.venue_name || ""} ${getHall(a?.hall)?.hall_no || ""}`;
                     case "slot": {
-                        const slot = getSlot(c.slot);
-                        return slot ? `${slot.date} ${slot.start_time}` : "";
+                        const slot = getSlot(a?.slot);
+                        return slot ? `${slotDate(slot)} ${slot.start_time}` : "";
                     }
                     default: return c[view.sortField] ?? "";
                 }
@@ -220,6 +253,12 @@
     // Render
     // ------------------------------
 
+    function avatarHTML(c) {
+        return c.photo
+            ? `<img class="candidate-avatar" src="${escapeHTML(c.photo)}" alt="" loading="lazy">`
+            : `<span class="candidate-avatar placeholder" title="No photo">${escapeHTML(initials(c.name))}</span>`;
+    }
+
     function render() {
         const filtered = getFilteredCandidates();
         const total = filtered.length;
@@ -236,7 +275,7 @@
             const hasFilters = $("examFilter").value || $("venueFilter").value ||
                 $("dateFilter").value || $("slotFilter").value || $("candidateSearch").value;
             tbody.innerHTML = `
-                <tr><td colspan="8" class="crud-empty">
+                <tr><td colspan="7" class="crud-empty">
                     <i class="bi bi-people fs-4 d-block mb-2"></i>
                     ${hasFilters
                         ? "No candidates match the current filters."
@@ -246,28 +285,46 @@
         }
 
         tbody.innerHTML = filtered.slice(start, end).map((c, index) => {
+            const a = c._allocation;
             const exam = getExam(c.exam);
-            const venue = getVenue(c.venue);
-            const slot = getSlot(c.slot);
+            const venue = getVenue(a?.venue);
+            const hall = getHall(a?.hall);
+            const slot = getSlot(a?.slot);
+            const notAllocated = `<span class="crud-badge orange">Not allocated</span>`;
 
             return `
                 <tr>
                     <td>${start + index + 1}</td>
-                    <td class="cell-code">${escapeHTML(c.register_number)}</td>
-                    <td class="cell-strong">${escapeHTML(c.name)}</td>
-                    <td>${escapeHTML(exam?.exam_name || "-")}</td>
-                    <td class="candidate-venue-cell">
-                        ${escapeHTML(venue?.venue_name || "-")}
-                        <small>${escapeHTML(venue?.venue_code || "")}</small>
+                    <td>
+                        <div class="candidate-person">
+                            ${avatarHTML(c)}
+                            <div class="candidate-person-text">
+                                <strong>${escapeHTML(c.name)}</strong>
+                                <small>${c.father_name ? `S/o, D/o ${escapeHTML(c.father_name)}` : "&nbsp;"}</small>
+                            </div>
+                        </div>
                     </td>
-                    <td>${slot ? `${escapeHTML(formatDate(slot.date))} (${escapeHTML(weekday(slot.date))})` : "-"}</td>
+                    <td class="candidate-numbers">
+                        <span class="cell-code">${escapeHTML(c.register_number)}</span>
+                        <small>${c.application_number ? `App. ${escapeHTML(c.application_number)}` : ""}</small>
+                    </td>
+                    <td class="candidate-exam-cell" title="${escapeHTML(exam?.exam_name || "")}">
+                        <strong>${escapeHTML(exam?.exam_code || "-")}</strong>
+                        <small>${escapeHTML(exam?.exam_name || "")}</small>
+                    </td>
+                    <td class="candidate-venue-cell">
+                        ${venue
+                            ? `${escapeHTML(venue.venue_name)}
+                               <small>${escapeHTML(venue.venue_code)}${hall ? ` · Hall ${escapeHTML(hall.hall_no)}` : ""}</small>`
+                            : notAllocated}
+                    </td>
                     <td class="candidate-slot-cell">
                         ${slot
-                            ? `<div>${escapeHTML(slot.slot_name)}</div>
+                            ? `<div>${escapeHTML(slotName(slot))} · ${escapeHTML(formatDate(slotDate(slot)))}</div>
                                <small>${escapeHTML(formatTime(slot.start_time))} – ${escapeHTML(formatTime(slot.end_time))}</small>`
                             : "-"}
                     </td>
-                    <td class="text-end">
+                    <td class="text-end text-nowrap">
                         <button type="button" class="crud-action view" title="View"
                                 data-action="view" data-id="${c.id}">
                             <i class="bi bi-eye"></i>
@@ -289,7 +346,6 @@
     // Photo handling (form)
     // ------------------------------
 
-    // Validate the chosen file as soon as it's picked.
     function onPhotoSelected() {
         const file = $("candidatePhoto").files[0];
         $("candidatePhotoError").textContent = "";
@@ -308,79 +364,46 @@
     // Add / Edit
     // ------------------------------
 
-    // Exams/venues offered in the form: active ones, plus the candidate's current one when editing.
+    // Exam -> Session (the session runs on the exam's date)
+    function populateFormSlots(selected = "") {
+        const select = $("candidateSlot");
+        const exam = getExam($("candidateExam").value);
+
+        if (!exam) {
+            select.innerHTML = `<option value="">Select Exam First</option>`;
+            select.disabled = true;
+            $("candidateExamDate").textContent = "";
+            return;
+        }
+
+        const examSlots = slotsForExam(exam.id);
+        fillSelect(select, examSlots.length ? "Select Session" : "No sessions — add one on Exam Slots", examSlots,
+            s => `${slotName(s)} (${formatTime(s.start_time)} – ${formatTime(s.end_time)})`, selected);
+        select.disabled = !examSlots.length;
+        if (examSlots.length === 1 && !select.value) select.value = String(examSlots[0].id);
+
+        $("candidateExamDate").textContent = exam.exam_date
+            ? `Exam date: ${formatDate(exam.exam_date)} (${weekday(exam.exam_date)})` : "";
+    }
+
+    // Venue -> Hall suggestions (type a new hall number to create it)
+    function populateFormHalls() {
+        const venueId = $("candidateVenue").value;
+        $("candidateHallOptions").innerHTML = hallsForVenue(venueId)
+            .map(h => `<option value="${escapeHTML(h.hall_no)}"></option>`).join("");
+        $("candidateHall").disabled = !venueId;
+        $("candidateHall").placeholder = venueId ? "e.g. 010" : "Select Venue First";
+    }
+
     function populateFormSelects(current = {}) {
         const formExams = exams.filter(e => e.is_active || String(e.id) === String(current.exam));
         const formVenues = venues.filter(v => v.is_active || String(v.id) === String(current.venue));
 
         fillSelect($("candidateExam"), "Select Exam", formExams, examLabel, current.exam);
         fillSelect($("candidateVenue"), "Select Venue", formVenues, venueLabel, current.venue);
-        populateFormDates(getSlot(current.slot)?.date || "");
         populateFormSlots(current.slot);
-    }
-
-    const weekday = iso => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short" });
-
-    // Every date (YYYY-MM-DD) from the exam's from_date to to_date.
-    function examDates(exam) {
-        const dates = [];
-        if (!exam?.from_date || !exam?.to_date) return dates;
-        const pad = n => String(n).padStart(2, "0");
-        const cursor = new Date(`${exam.from_date}T00:00:00`);
-        const last = new Date(`${exam.to_date}T00:00:00`);
-        while (cursor <= last && dates.length < 366) {
-            dates.push(`${cursor.getFullYear()}-${pad(cursor.getMonth() + 1)}-${pad(cursor.getDate())}`);
-            cursor.setDate(cursor.getDate() + 1);
-        }
-        return dates;
-    }
-
-    // Exam -> Date: the exam's dates like "04 Dec 2026 (Fri)"; days without slots are disabled.
-    function populateFormDates(selected = "") {
-        const select = $("candidateDate");
-        const exam = getExam($("candidateExam").value);
-        const previous = selected || select.value;
-
-        if (!exam) {
-            select.innerHTML = `<option value="">Select Exam First</option>`;
-            select.disabled = true;
-            return;
-        }
-
-        const slotDates = new Set(slotsForExam(exam.id).map(s => s.date));
-        const dates = [...new Set([...examDates(exam), ...slotDates])].sort();
-
-        select.innerHTML = "";
-        select.add(new Option(slotDates.size ? "Select Date" : "No slots for this exam — add one first", ""));
-        dates.forEach(date => {
-            const hasSlots = slotDates.has(date);
-            const option = new Option(`${formatDate(date)} (${weekday(date)})${hasSlots ? "" : " — no slots"}`, date);
-            option.disabled = !hasSlots;
-            select.add(option);
-        });
-        select.disabled = !slotDates.size;
-
-        if (slotDates.has(previous)) select.value = previous;
-        else if (slotDates.size === 1) select.value = [...slotDates][0];
-    }
-
-    // Date -> Slot: that day's slots like "Forenoon (09:30 am – 11:00 am)".
-    function populateFormSlots(selected = "") {
-        const select = $("candidateSlot");
-        const examId = $("candidateExam").value;
-        const date = $("candidateDate").value;
-
-        if (!examId || !date) {
-            select.innerHTML = `<option value="">${examId ? "Select Date First" : "Select Exam First"}</option>`;
-            select.disabled = true;
-            return;
-        }
-
-        const daySlots = slotsForExam(examId).filter(s => s.date === date);
-        fillSelect(select, "Select Slot", daySlots,
-            s => `${s.slot_name} (${formatTime(s.start_time)} – ${formatTime(s.end_time)})`, selected);
-        select.disabled = !daySlots.length;
-        if (daySlots.length === 1 && !select.value) select.value = String(daySlots[0].id);
+        populateFormHalls();
+        $("candidateHall").value = getHall(current.hall)?.hall_no || "";
     }
 
     function resetForm() {
@@ -410,6 +433,7 @@
     function openEditModal(id) {
         const c = byId(candidates, id);
         if (!c) return;
+        const a = c._allocation;
 
         resetForm();
         $("candidateModalTitle").textContent = "Edit Candidate";
@@ -417,12 +441,12 @@
 
         $("candidateId").value = c.id;
         $("candidateName").value = c.name || "";
+        $("candidateFather").value = c.father_name || "";
         $("candidateRegister").value = c.register_number || "";
-        $("candidateAge").value = c.age ?? "";
-        $("candidateGender").value = normalizeGender(c.gender);
-        $("candidatePost").value = c.post || "";
+        $("candidateApplication").value = c.application_number || "";
+        $("candidateAddress").value = c.address || "";
 
-        populateFormSelects({ exam: c.exam, slot: c.slot, venue: c.venue });
+        populateFormSelects({ exam: c.exam, slot: a?.slot, venue: a?.venue, hall: a?.hall });
 
         if (c.photo) {
             $("candidatePhotoHint").textContent =
@@ -437,37 +461,44 @@
 
         const values = {
             name: $("candidateName").value.trim(),
+            father: $("candidateFather").value.trim(),
             register: $("candidateRegister").value.trim(),
-            age: $("candidateAge").value.trim(),
-            gender: $("candidateGender").value,
-            post: $("candidatePost").value.trim(),
+            application: $("candidateApplication").value.trim(),
+            address: $("candidateAddress").value.trim(),
             exam: $("candidateExam").value,
             slot: $("candidateSlot").value,
-            venue: $("candidateVenue").value
+            venue: $("candidateVenue").value,
+            hall: $("candidateHall").value.trim()
         };
         let valid = true;
         const fail = (input, message) => { showFieldError(input, message); valid = false; };
 
         if (!values.name) fail("candidateName", "Name is required.");
         if (!values.register) fail("candidateRegister", "Register number is required.");
-        else if (values.register.length !== REGISTER_LENGTH) {
-            fail("candidateRegister", `Register number must be exactly ${REGISTER_LENGTH} characters (currently ${values.register.length}).`);
-        }
-
-        const age = Number(values.age);
-        if (values.age && (!Number.isInteger(age) || age < 1 || age > 100)) {
-            fail("candidateAge", "Enter an age from 1 to 100.");
-        }
+        else if (values.register.length > MAX_REGISTER_LENGTH) fail("candidateRegister", `Max ${MAX_REGISTER_LENGTH} characters.`);
         if (!values.exam) fail("candidateExam", "Select an exam.");
-        if (values.exam && !$("candidateDate").value) fail("candidateDate", "Select a date.");
-        else if (values.exam && !values.slot) fail("candidateSlot", "Select an exam slot.");
+        else if (!values.slot) fail("candidateSlot", "Select a session.");
         if (!values.venue) fail("candidateVenue", "Select a venue.");
+        if (!values.hall) fail("candidateHall", "Enter the hall number.");
+        else if (values.hall.length > 50) fail("candidateHall", "Max 50 characters.");
 
         if (values.exam && values.register && registerTaken(values.exam, values.register, id)) {
             fail("candidateRegister", "This register number is already used for this exam.");
         }
 
         return valid ? values : null;
+    }
+
+    // Find the hall in this venue, or create it.
+    async function ensureHall(venueId, hallNo) {
+        const existing = hallsForVenue(venueId)
+            .find(h => h.hall_no.toLowerCase() === hallNo.toLowerCase());
+        if (existing) return existing.id;
+        const created = await apiRequest(API.halls, {
+            method: "POST",
+            body: JSON.stringify({ venue: Number(venueId), hall_no: hallNo })
+        });
+        return created.id;
     }
 
     async function saveCandidate(event) {
@@ -481,13 +512,11 @@
 
         const formData = new FormData();
         formData.append("name", values.name);
+        formData.append("father_name", values.father);
         formData.append("register_number", values.register);
-        formData.append("age", values.age);
-        formData.append("gender", values.gender);
-        formData.append("post", values.post);
+        formData.append("application_number", values.application);
+        formData.append("address", values.address);
         formData.append("exam", values.exam);
-        formData.append("slot", values.slot);
-        formData.append("venue", values.venue);
 
         const photo = $("candidatePhoto").files[0];
         if (photo) formData.append("photo", photo);   // no file chosen = keep the existing photo
@@ -496,9 +525,25 @@
         setBusy(button, true, "Saving...");
 
         try {
-            await apiRequest(id ? `${CANDIDATE_API}${id}/` : CANDIDATE_API, {
+            // 1. Candidate
+            const saved = await apiRequest(id ? `${CANDIDATE_API}${id}/` : CANDIDATE_API, {
                 method: id ? "PATCH" : "POST",
                 body: formData
+            });
+
+            // 2. Allocation (venue, hall, session)
+            const hallId = await ensureHall(values.venue, values.hall);
+            const current = id ? byId(candidates, id)?._allocation : null;
+            const allocation = {
+                candidate: saved.id,
+                slot: Number(values.slot),
+                venue: Number(values.venue),
+                hall: hallId,
+                is_active: true
+            };
+            await apiRequest(current ? `${API.allocations}${current.id}/` : API.allocations, {
+                method: current ? "PATCH" : "POST",
+                body: JSON.stringify(allocation)
             });
 
             candidateModal.hide();
@@ -506,12 +551,13 @@
             await loadData();
         } catch (error) {
             const message = error.message;
-            if (/register_number must make a unique set/i.test(message)) {
+            if (/register_number must make a unique set|unique_candidate_register/i.test(message)) {
                 showFieldError("candidateRegister", "This register number is already used for this exam.");
             } else if (!mapServerErrors(message, FIELD_MAP)) {
                 $("candidateFormAlert").textContent = message;
                 $("candidateFormAlert").hidden = false;
             }
+            await loadData();   // the candidate may have been saved even if the allocation failed
         } finally {
             setBusy(button, false, "", id ? UPDATE_LABEL : SAVE_LABEL);
         }
@@ -558,40 +604,42 @@
         if (!c) return;
         viewingId = c.id;
 
+        const a = c._allocation;
         const exam = getExam(c.exam);
-        const venue = getVenue(c.venue);
-        const slot = getSlot(c.slot);
+        const slot = getSlot(a?.slot);
+        const venue = getVenue(a?.venue);
+        const hall = getHall(a?.hall);
+        const center = getCenter(venue?.center);
 
         $("candidateViewTitle").textContent = c.name;
-        $("candidateViewSubtitle").textContent = c.register_number;
+        $("candidateViewSubtitle").textContent = `Register No. ${c.register_number}`;
 
         $("candidateViewPhoto").innerHTML = c.photo
             ? `<img src="${escapeHTML(c.photo)}" alt="Photo of ${escapeHTML(c.name)}">`
             : `<div class="cand-view-nophoto"><i class="bi bi-person-exclamation"></i><span>No photo uploaded</span></div>`;
 
-        const rows = [
-            ["Candidate Name", c.name],
-            ["Register Number", c.register_number],
-            ["Father's Name", c.father_name || "-"],
-            ["Application Number", c.application_number || "-"],
-            ["Address", c.address || "-"],
-            ["Hall Number", c.hall_no || "-"],
-            ["Age", c.age != null ? `${c.age} yrs` : "-"],
-            ["Gender", normalizeGender(c.gender) || c.gender || "-"],
-            ["Post", c.post || "-"],
-            ["Exam", exam ? `${exam.exam_name} (${exam.exam_code})${exam.subject ? ` · ${exam.subject}` : ""}` : "-"],
-            ["Exam Slot", slot ? slotLabel(slot) : "-"],
-            ["Venue", venue ? `${venue.venue_name} (${venue.venue_code})` : "-"],
-            ["Center", venue?.center || "-"],
-            ["Center Code", venue?.center_code || "-"],
-            ["Venue Address", venue?.address || "-"],
-            ["Venue Landmark", venue?.landmark || "-"],
-            ["Venue Pincode", venue?.pincode || "-"],
-            ["Venue Phone", venue?.phone_number || "-"]
-        ];
-        $("candidateViewDetails").innerHTML = rows
-            .map(([label, value]) => `<dt>${escapeHTML(label)}</dt><dd>${escapeHTML(value)}</dd>`)
-            .join("");
+        const section = title => `<dt class="cand-view-section">${escapeHTML(title)}</dt><dd class="cand-view-section"></dd>`;
+        const row = (label, value) => `<dt>${escapeHTML(label)}</dt><dd>${escapeHTML(value || "-")}</dd>`;
+
+        $("candidateViewDetails").innerHTML = [
+            section("Candidate"),
+            row("Name", c.name),
+            row("Father's Name", c.father_name),
+            row("Register Number", c.register_number),
+            row("Application Number", c.application_number),
+            row("Address", c.address),
+            section("Exam"),
+            row("Exam", exam ? `${exam.exam_name} (${exam.exam_code})` : ""),
+            row("Subject", exam?.subject),
+            row("Session", slot ? slotLabel(slot) : "Not allocated"),
+            section("Venue"),
+            row("Center", center ? `${center.center_name} (${center.center_code})` : ""),
+            row("Venue", venue ? `${venue.venue_name} (${venue.venue_code})` : "Not allocated"),
+            row("Hall Number", hall?.hall_no),
+            row("Venue Address", venue?.venue_address),
+            row("Landmark", venue?.venue_landmark),
+            row("Venue Phone", venue?.venue_phone)
+        ].join("");
 
         viewModal.show();
     }
@@ -602,8 +650,8 @@
 
     $("addCandidateBtn").addEventListener("click", openAddModal);
     $("candidateForm").addEventListener("submit", saveCandidate);
-    $("candidateExam").addEventListener("change", () => { populateFormDates(); populateFormSlots(); });
-    $("candidateDate").addEventListener("change", () => populateFormSlots());
+    $("candidateExam").addEventListener("change", () => populateFormSlots());
+    $("candidateVenue").addEventListener("change", () => { populateFormHalls(); $("candidateHall").value = ""; });
     $("candidatePhoto").addEventListener("change", onPhotoSelected);
 
     // Edit straight from the view popup.
@@ -625,78 +673,129 @@
         if (action === "view") openViewModal(id);
     });
 
+
+    // ------------------------------
+    // Candidate Bulk Upload
+    // ------------------------------
+
     const candidateBulk = Bulk.setup({
         noun: "candidate",
         templateFile: "candidate_upload_template.xlsx",
+
+        // One row = candidate + where/when they write. The server stores it in
+        // State, District, Center, Venue, Hall, Exam, ExamSlot, Candidate
+        // and CandidateAllocation.
         columns: [
-            "name", "father_name", "application_number", "register_number", "address",
-            "center", "center_code", "hall_no", "venue_name", "venue_address",
-            "venue_pincode", "venue_landmark", "venue_phone_number", "exam", "subject",
-            "exam_code", "session", "slot_timing", "date"
+            ...Bulk.ALLOCATION_COLUMNS,
+            "register_number",
+            "application_number",
+            "name",
+            "father_name",
+            "address"
         ],
-        formatHint: "Every row creates or reuses the exam, venue, and session slot. Date: YYYY-MM-DD or DD-MM-YYYY; slot_timing: e.g. 10:00 AM - 12:00 PM; session is free text.",
+
+        formatHint:
+            "Date: YYYY-MM-DD or DD-MM-YYYY. " +
+            "Time: 09:00 AM or 14:30. " +
+            "venue_code, venue_landmark, venue_phone, application_number, father_name and address may be blank. " +
+            "Each row creates or reuses State, District, Center, Venue, Hall, Exam and Exam Slot, then creates the Candidate and its Allocation.",
+
         sampleRows: [[
-            "Ravi Kumar", "Kumar", "APP10001", "REG10001", "12 Anna Salai",
-            "Chennai", "CEN001", "A-12", "Govt Higher Secondary School",
-            "Anna Salai, Chennai", "600002", "Near bus stand", "0441234567",
-            "Group 4", "General Studies", "EXAM001", "Morning",
-            "10:00 AM - 12:00 PM", "2027-01-10"
+            "Tamil Nadu",
+            "Chennai",
+            "CEN001",
+            "Chennai Central",
+            "VEN001",
+            "Government Higher Secondary School",
+            "Anna Salai, Chennai",
+            "Near Bus Stand",
+            "0441234567",
+            "A-12",
+            "EXAM001",
+            "Group 4",
+            "General Studies",
+            "2027-01-10",
+            "Morning",
+            "10:00 AM",
+            "12:00 PM",
+            "TN123SSC0001",
+            "APP10001",
+            "Ravi Kumar",
+            "Kumar",
+            "12 Anna Salai, Chennai"
         ]],
+
         validate(rows) {
             const valid = [];
             const errors = [];
             const seen = new Map();
+            const fileExams = new Map();
 
             rows.forEach(row => {
+                // Location, hall, exam and slot columns (shared with invigilators)
+                const { payload: allocation, problems } = Bulk.readAllocation(row, {
+                    requireHall: true, exams, fileExams
+                });
+
                 const payload = {
+                    ...allocation,
+                    register_number: Bulk.text(row.register_number),
+                    application_number: Bulk.text(row.application_number),
                     name: Bulk.text(row.name),
                     father_name: Bulk.text(row.father_name),
-                    application_number: Bulk.text(row.application_number),
-                    register_number: Bulk.text(row.register_number),
-                    address: Bulk.text(row.address),
-                    center: Bulk.text(row.center),
-                    center_code: Bulk.text(row.center_code),
-                    hall_no: Bulk.text(row.hall_no),
-                    venue_name: Bulk.text(row.venue_name),
-                    venue_address: Bulk.text(row.venue_address),
-                    venue_pincode: Bulk.text(row.venue_pincode),
-                    venue_landmark: Bulk.text(row.venue_landmark),
-                    venue_phone_number: Bulk.text(row.venue_phone_number),
-                    exam: Bulk.text(row.exam),
-                    subject: Bulk.text(row.subject),
-                    exam_code: Bulk.text(row.exam_code),
-                    session: Bulk.text(row.session),
-                    slot_timing: Bulk.text(row.slot_timing),
-                    date: Bulk.parseDate(row.date)
+                    address: Bulk.text(row.address)
                 };
-                const problems = [];
-                const required = [
-                    "name", "father_name", "application_number", "register_number",
-                    "address", "center", "center_code", "hall_no", "venue_name",
-                    "venue_address", "venue_pincode", "exam", "subject", "exam_code",
-                    "session", "slot_timing"
-                ];
-                required.forEach(field => {
-                    if (!payload[field]) problems.push(`${field.replaceAll("_", " ")} missing`);
-                });
-                if (!payload.date) problems.push("invalid or missing date");
-                if (payload.venue_pincode && !/^\d{6}$/.test(payload.venue_pincode)) {
-                    problems.push("venue pincode must be 6 digits");
-                }
-                if (payload.name.length > 150) problems.push("name longer than 150 characters");
-                if (payload.register_number && payload.register_number.length !== REGISTER_LENGTH) {
-                    problems.push(`register number must be exactly ${REGISTER_LENGTH} characters`);
-                }
-                if (payload.application_number.length > 50) problems.push("application number longer than 50 characters");
 
-                if (payload.register_number && payload.exam_code) {
-                    const key = `${payload.exam_code.toLowerCase()}|${payload.register_number.toLowerCase()}`;
-                    if (seen.has(key)) problems.push(`duplicate of row ${seen.get(key)}`);
-                    else seen.set(key, row.excelRow);
+                if (!payload.register_number) problems.push("register number missing");
+                if (!payload.name) problems.push("name missing");
+
+                if (payload.register_number.length > MAX_REGISTER_LENGTH) {
+                    problems.push(`register number longer than ${MAX_REGISTER_LENGTH} characters`);
+                }
+
+                // Field length validation
+                if (payload.name.length > 150) {
+                    problems.push("name longer than 150 characters");
+                }
+
+                if (payload.application_number.length > 50) {
+                    problems.push("application number longer than 50 characters");
+                }
+
+                if (payload.father_name.length > 150) {
+                    problems.push("father name longer than 150 characters");
+                }
+
+                // Duplicate check within the uploaded Excel
+                if (payload.exam_code && payload.register_number) {
+                    const key =
+                        `${payload.exam_code.toLowerCase()}|` +
+                        payload.register_number.toLowerCase();
+
+                    if (seen.has(key)) {
+                        problems.push(
+                            `duplicate candidate of Excel row ${seen.get(key)}`
+                        );
+                    } else {
+                        seen.set(key, row.excelRow);
+                    }
+
+                    // Duplicate check against existing database candidates
                     const existingExam = exams.find(exam =>
-                        String(exam.exam_code).toLowerCase() === payload.exam_code.toLowerCase());
-                    if (existingExam && registerTaken(existingExam.id, payload.register_number)) {
-                        problems.push("register number already exists for this exam");
+                        String(exam.exam_code).toLowerCase() ===
+                        payload.exam_code.toLowerCase()
+                    );
+
+                    if (
+                        existingExam &&
+                        registerTaken(
+                            existingExam.id,
+                            payload.register_number
+                        )
+                    ) {
+                        problems.push(
+                            "register number already exists for this exam"
+                        );
                     }
                 }
 
@@ -714,16 +813,27 @@
                     });
                 }
             });
+
             return { valid, errors };
         },
-        submit: payload => apiRequest("/api/bulk-upload/candidates/", {
-            method: "POST",
-            body: JSON.stringify(payload)
-        }),
+
+        submit: payload => apiRequest(
+            "/api/bulk-upload/candidates/",
+            {
+                method: "POST",
+                body: JSON.stringify(payload)
+            }
+        ),
+
         onComplete: loadData
     });
 
-    $("openBulkUploadBtn").addEventListener("click", candidateBulk.open);
+    $("openBulkUploadBtn").addEventListener(
+        "click",
+        candidateBulk.open
+    );
+
+    // $("openBulkUploadBtn").addEventListener("click", candidateBulk.open);
 
     // Filters
     const applyFilters = () => { view.page = 1; render(); };

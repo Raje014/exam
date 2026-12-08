@@ -16,8 +16,7 @@
 
     const FIELD_MAP = {
         exam: "slotExam",
-        date: "slotDate",
-        slot_name: "slotName",
+        session: "slotName",
         start_time: "slotStart",
         end_time: "slotEnd"
     };
@@ -55,30 +54,29 @@
         return exams.find(exam => String(exam.id) === String(id));
     }
 
-    function getStatus(slot, today = todayISO()) {
-        if (slot.date === today) return "today";
-        return slot.date > today ? "upcoming" : "completed";
+    // The slot's date is its exam's date.
+    const slotDate = slot => slot.exam_date || getExam(slot.exam)?.exam_date || "";
+
+    // Status comes from the backend: a slot stays ACTIVE until the mobile
+    // app submits it as COMPLETED. Date/time never completes a slot.
+    function getStatus(slot) {
+        return slot.status === "COMPLETED" ? "COMPLETED" : "ACTIVE";
     }
 
-    const STATUS_BADGE = {
-        today: { label: "Today", css: "orange" },
-        upcoming: { label: "Upcoming", css: "blue" },
-        completed: { label: "Completed", css: "grey" }
-    };
-
-    // Every date (YYYY-MM-DD) from the exam's from_date to to_date, inclusive.
-    function examDates(exam) {
-        if (!exam?.from_date || !exam?.to_date) return [];
-        const dates = [];
-        const cursor = new Date(`${exam.from_date}T00:00:00`);
-        const last = new Date(`${exam.to_date}T00:00:00`);
-        const pad = n => String(n).padStart(2, "0");
-
-        while (cursor <= last && dates.length < 366) {
-            dates.push(`${cursor.getFullYear()}-${pad(cursor.getMonth() + 1)}-${pad(cursor.getDate())}`);
-            cursor.setDate(cursor.getDate() + 1);
+    function statusBadge(slot, today = todayISO()) {
+        if (getStatus(slot) === "COMPLETED") {
+            return { label: "Completed", css: "green", note: slot.completed_at ? `on ${formatDate(slot.completed_at.slice(0, 10))}` : "" };
         }
-        return dates;
+        const date = slotDate(slot);
+        if (date > today) return { label: "Upcoming", css: "blue", note: "" };
+        if (date === today) return { label: "Active · Today", css: "orange", note: "" };
+        return { label: "Active", css: "orange", note: "awaiting app submission" };
+    }
+
+    function submissionText(slot) {
+        const total = slot.assignment_count || 0;
+        if (!total) return "no invigilator assigned";
+        return `${slot.submitted_count || 0}/${total} invigilator${total === 1 ? "" : "s"} submitted`;
     }
 
     // "04 Dec 2026 (Fri)"
@@ -88,15 +86,15 @@
         return `${formatDate(iso)} (${weekday})`;
     }
 
-    // Filter dates: the selected exam's whole date range, or every date that has a slot.
+    // Filter dates: every exam date that has a slot (only the selected exam's date when filtered).
     function populateDateFilter() {
         const select = $("dateFilter");
         const previous = select.value;
         const exam = getExam($("examFilter").value);
 
         const dates = exam
-            ? examDates(exam)
-            : [...new Set(slots.map(slot => slot.date))].sort();
+            ? [exam.exam_date].filter(Boolean)
+            : [...new Set(slots.map(slotDate).filter(Boolean))].sort();
 
         select.innerHTML = "";
         select.add(new Option("All Dates", ""));
@@ -164,9 +162,9 @@
     function updateStats() {
         const today = todayISO();
         $("statTotal").textContent = slots.length;
-        $("statToday").textContent = slots.filter(slot => slot.date === today).length;
-        $("statUpcoming").textContent = slots.filter(slot => slot.date > today).length;
-        $("statExams").textContent = new Set(slots.map(slot => String(slot.exam))).size;
+        $("statToday").textContent = slots.filter(slot => slotDate(slot) === today).length;
+        $("statCompleted").textContent = slots.filter(slot => getStatus(slot) === "COMPLETED").length;
+        $("statActive").textContent = slots.filter(slot => getStatus(slot) === "ACTIVE").length;
     }
 
     function updateBanner() {
@@ -181,7 +179,7 @@
         const count = slots.filter(slot => String(slot.exam) === String(exam.id)).length;
         $("bannerExamName").textContent = `${exam.exam_name} (${exam.exam_code})`;
         $("bannerExamMeta").textContent =
-            `${formatDate(exam.from_date)} – ${formatDate(exam.to_date)} · ${count} slot${count === 1 ? "" : "s"}` +
+            `${formatDate(exam.exam_date)} · ${count} session${count === 1 ? "" : "s"}` +
             (exam.is_active ? "" : " · Inactive");
         banner.hidden = false;
     }
@@ -199,14 +197,14 @@
 
         const filtered = slots.filter(slot => {
             if (examId && String(slot.exam) !== examId) return false;
-            if (date && slot.date !== date) return false;
-            if (status && getStatus(slot, today) !== status) return false;
+            if (date && slotDate(slot) !== date) return false;
+            if (status && getStatus(slot) !== status) return false;
 
             if (search) {
                 const exam = getExam(slot.exam) || {};
                 const text = [
-                    exam.exam_name, exam.exam_code, slot.slot_name,
-                    slot.date, formatDate(slot.date)
+                    exam.exam_name, exam.exam_code, slot.session,
+                    slotDate(slot), formatDate(slotDate(slot)), statusBadge(slot, today).label
                 ].join(" ").toLowerCase();
                 if (!text.includes(search)) return false;
             }
@@ -217,9 +215,9 @@
             const value = slot => {
                 switch (view.sortField) {
                     case "exam": return getExam(slot.exam)?.exam_name || "";
-                    case "date": return `${slot.date} ${slot.start_time}`;
+                    case "date": return `${slotDate(slot)} ${slot.start_time}`;
                     case "duration": return minutesBetween(slot.start_time, slot.end_time);
-                    case "status": return ["today", "upcoming", "completed"].indexOf(getStatus(slot, today));
+                    case "status": return getStatus(slot) === "COMPLETED" ? 1 : 0;
                     default: return slot[view.sortField] ?? "";
                 }
             };
@@ -266,7 +264,12 @@
 
         tbody.innerHTML = filtered.slice(start, end).map((slot, index) => {
             const exam = getExam(slot.exam);
-            const status = STATUS_BADGE[getStatus(slot, today)];
+            const status = statusBadge(slot, today);
+            const reopenButton = getStatus(slot) === "COMPLETED" ? `
+                        <button type="button" class="crud-action edit" title="Reopen (set back to Active)"
+                                data-action="reopen" data-id="${slot.id}">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                        </button>` : "";
 
             return `
                 <tr>
@@ -275,13 +278,18 @@
                         <strong>${escapeHTML(exam?.exam_name || "-")}</strong>
                         <small>${escapeHTML(exam?.exam_code || "")}</small>
                     </td>
-                    <td>${escapeHTML(formatDate(slot.date))}</td>
-                    <td><span class="slot-name-pill">${escapeHTML(slot.slot_name)}</span></td>
+                    <td>${escapeHTML(formatDate(slotDate(slot)))}</td>
+                    <td><span class="slot-name-pill">${escapeHTML(slot.session)}</span></td>
                     <td class="slot-time">${escapeHTML(formatTime(slot.start_time))}</td>
                     <td class="slot-time">${escapeHTML(formatTime(slot.end_time))}</td>
                     <td>${formatDuration(minutesBetween(slot.start_time, slot.end_time))}</td>
-                    <td><span class="crud-badge ${status.css}">${status.label}</span></td>
-                    <td class="text-end">
+                    <td>
+                        <span class="crud-badge ${status.css}">${status.label}</span>
+                        <small class="d-block text-muted mt-1" style="font-size:10px">
+                            ${escapeHTML([status.note, submissionText(slot)].filter(Boolean).join(" · "))}
+                        </small>
+                    </td>
+                    <td class="text-end">${reopenButton}
                         <button type="button" class="crud-action edit" title="Edit"
                                 data-action="edit" data-id="${slot.id}">
                             <i class="bi bi-pencil"></i>
@@ -299,32 +307,12 @@
     // Add / Edit
     // ------------------------------
 
-    // Fill the date dropdown with the selected exam's dates (from_date … to_date).
+    // A session runs on its exam's date; show that date under the exam select.
     function applyExamRange() {
         const exam = getExam($("slotExam").value);
-        const select = $("slotDate");
-        const previous = select.value;
-
-        select.innerHTML = "";
-
-        if (!exam) {
-            select.add(new Option("Select Exam First", ""));
-            select.disabled = true;
-            $("slotExamRange").textContent = "";
-            return;
-        }
-
-        const dates = examDates(exam);
-
-        select.add(new Option("Select Date", ""));
-        dates.forEach(date => select.add(new Option(dateLabel(date), date)));
-        select.disabled = false;
-
-        $("slotExamRange").textContent =
-            `Exam runs ${formatDate(exam.from_date)} – ${formatDate(exam.to_date)}.`;
-
-        if (dates.includes(previous)) select.value = previous;
-        else if (dates.length === 1) select.value = dates[0];
+        $("slotExamRange").textContent = exam
+            ? `Exam date: ${dateLabel(exam.exam_date)}`
+            : "";
     }
 
     function updateDurationHint() {
@@ -340,7 +328,6 @@
         form.reset();
         clearFieldErrors(form);
         $("slotId").value = "";
-        $("slotDate").innerHTML = "";
         $("slotFormAlert").hidden = true;
         $("slotDurationHint").textContent = "";
         applyExamRange();
@@ -371,8 +358,7 @@
         $("slotId").value = slot.id;
         $("slotExam").value = String(slot.exam);
         applyExamRange();
-        $("slotDate").value = slot.date;
-        $("slotName").value = slot.slot_name;
+        $("slotName").value = slot.session;
         $("slotStart").value = hhmm(slot.start_time);
         $("slotEnd").value = hhmm(slot.end_time);
         updateDurationHint();
@@ -385,7 +371,6 @@
         clearFieldErrors(form);
 
         const examId = $("slotExam").value;
-        const date = $("slotDate").value;
         const name = $("slotName").value.trim();
         const start = $("slotStart").value;
         const end = $("slotEnd").value;
@@ -393,18 +378,10 @@
         let valid = true;
 
         if (!exam) { showFieldError("slotExam", "Please select an exam."); valid = false; }
-        if (!date) { showFieldError("slotDate", "Date is required."); valid = false; }
-        if (!name) { showFieldError("slotName", "Slot name is required."); valid = false; }
+        if (!name) { showFieldError("slotName", "Session is required."); valid = false; }
+        else if (name.length > 20) { showFieldError("slotName", "Max 20 characters."); valid = false; }
         if (!start) { showFieldError("slotStart", "Start time is required."); valid = false; }
         if (!end) { showFieldError("slotEnd", "End time is required."); valid = false; }
-
-        if (exam && date && (date < exam.from_date || date > exam.to_date)) {
-            showFieldError(
-                "slotDate",
-                `Date must be between ${formatDate(exam.from_date)} and ${formatDate(exam.to_date)}.`
-            );
-            valid = false;
-        }
 
         if (start && end && end <= start) {
             showFieldError("slotEnd", "End time must be after start time.");
@@ -412,29 +389,28 @@
         }
 
         if (valid) {
-            const sameDay = slots.filter(slot =>
+            const sameExam = slots.filter(slot =>
                 String(slot.id) !== String(id) &&
-                String(slot.exam) === String(examId) &&
-                slot.date === date);
+                String(slot.exam) === String(examId));
 
-            if (sameDay.some(slot => slot.slot_name.toLowerCase() === name.toLowerCase())) {
-                showFieldError("slotName", `A "${name}" slot already exists for this exam on this date.`);
+            if (sameExam.some(slot => slot.session.toLowerCase() === name.toLowerCase())) {
+                showFieldError("slotName", `A "${name}" session already exists for this exam.`);
                 valid = false;
             }
 
-            const overlap = sameDay.find(slot =>
+            const overlap = sameExam.find(slot =>
                 start < hhmm(slot.end_time) && end > hhmm(slot.start_time));
             if (valid && overlap) {
                 showFieldError(
                     "slotStart",
-                    `Overlaps with the ${overlap.slot_name} slot ` +
+                    `Overlaps with the ${overlap.session} session ` +
                     `(${formatTime(overlap.start_time)} – ${formatTime(overlap.end_time)}).`
                 );
                 valid = false;
             }
         }
 
-        return valid ? { examId, date, name, start, end } : null;
+        return valid ? { examId, name, start, end } : null;
     }
 
     async function saveSlot(event) {
@@ -448,8 +424,7 @@
 
         const payload = {
             exam: Number(values.examId),
-            date: values.date,
-            slot_name: values.name,
+            session: values.name,
             start_time: values.start,
             end_time: values.end
         };
@@ -477,6 +452,27 @@
     }
 
     // ------------------------------
+    // Reopen a completed slot (admin correction)
+    // ------------------------------
+
+    async function reopenSlot(id) {
+        const slot = slots.find(item => String(item.id) === String(id));
+        if (!slot) return;
+        if (!confirm(`Set "${slot.session}" back to Active? Invigilators can then submit it again.`)) return;
+
+        try {
+            await apiRequest(`${SLOT_API}${slot.id}/`, {
+                method: "PATCH",
+                body: JSON.stringify({ status: "ACTIVE" })
+            });
+            toast("Slot reopened.", "success");
+            await loadData();
+        } catch (error) {
+            toast(error.message);
+        }
+    }
+
+    // ------------------------------
     // Delete
     // ------------------------------
 
@@ -487,7 +483,7 @@
         pendingDeleteId = slot.id;
         const exam = getExam(slot.exam);
         $("deleteSlotName").textContent =
-            `${slot.slot_name} on ${formatDate(slot.date)}${exam ? ` (${exam.exam_name})` : ""}`;
+            `${slot.session} on ${formatDate(slotDate(slot))}${exam ? ` (${exam.exam_name})` : ""}`;
 
         const button = $("confirmDeleteSlotBtn");
         $("deleteSlotBlocked").textContent = "";
@@ -545,11 +541,11 @@
     const bulk = Bulk.setup({
         noun: "slot",
         templateFile: "exam_slot_upload_template.xlsx",
-        columns: ["exam_code", "date", "slot_name", "start_time", "end_time"],
-        formatHint: "Date as YYYY-MM-DD or DD-MM-YYYY. Times as 10:00, 14:30 or 2:30 PM.",
+        columns: ["exam_code", "session", "start_time", "end_time"],
+        formatHint: "The session runs on the exam's date. Times as 10:00, 14:30 or 2:30 PM. Session: max 20 characters.",
         sampleRows: [
-            ["TNPSC001", "2027-01-10", "Forenoon", "10:00", "12:30"],
-            ["TNPSC001", "2027-01-10", "Afternoon", "14:30", "17:00"]
+            ["TNPSC001", "Forenoon", "10:00", "12:30"],
+            ["TNPSC001", "Afternoon", "14:30", "17:00"]
         ],
         validate(rows) {
             const valid = [];
@@ -558,8 +554,7 @@
 
             rows.forEach(row => {
                 const code = Bulk.text(row.exam_code);
-                const name = Bulk.text(row.slot_name);
-                const date = Bulk.parseDate(row.date);
+                const name = Bulk.text(row.session);
                 const start = Bulk.parseTime(row.start_time);
                 const end = Bulk.parseTime(row.end_time);
                 const exam = exams.find(e => e.exam_code.toLowerCase() === code.toLowerCase());
@@ -567,48 +562,42 @@
 
                 if (!code) problems.push("exam code missing");
                 else if (!exam) problems.push(`exam code "${code}" not found`);
-                if (!Bulk.text(row.date)) problems.push("date missing");
-                else if (!date) problems.push(`invalid date "${row.date}"`);
-                if (!name) problems.push("slot name missing");
-                else if (name.length > 20) problems.push("slot name longer than 20 characters");
+                if (!name) problems.push("session missing");
+                else if (name.length > 20) problems.push("session longer than 20 characters");
                 if (!Bulk.text(row.start_time)) problems.push("start time missing");
                 else if (!start) problems.push(`invalid start time "${row.start_time}"`);
                 if (!Bulk.text(row.end_time)) problems.push("end time missing");
                 else if (!end) problems.push(`invalid end time "${row.end_time}"`);
                 if (start && end && end <= start) problems.push("end time must be after start time");
 
-                if (exam && date && (date < exam.from_date || date > exam.to_date)) {
-                    problems.push(`date outside exam dates (${formatDate(exam.from_date)} – ${formatDate(exam.to_date)})`);
-                }
-
                 if (!problems.length) {
-                    const sameDay = [
-                        ...slots.filter(s => String(s.exam) === String(exam.id) && s.date === date)
-                            .map(s => ({ name: s.slot_name, start: hhmm(s.start_time), end: hhmm(s.end_time), where: "existing" })),
-                        ...accepted.filter(a => a.examId === exam.id && a.date === date)
+                    const sameExam = [
+                        ...slots.filter(s => String(s.exam) === String(exam.id))
+                            .map(s => ({ name: s.session, start: hhmm(s.start_time), end: hhmm(s.end_time), where: "existing" })),
+                        ...accepted.filter(a => a.examId === exam.id)
                     ];
-                    const duplicate = sameDay.find(s => s.name.toLowerCase() === name.toLowerCase());
-                    const overlap = sameDay.find(s => start < s.end && end > s.start);
+                    const duplicate = sameExam.find(s => s.name.toLowerCase() === name.toLowerCase());
+                    const overlap = sameExam.find(s => start < s.end && end > s.start);
 
                     if (duplicate) {
                         problems.push(duplicate.where === "existing"
-                            ? `"${name}" slot already exists on this date`
-                            : `same slot as row ${duplicate.where}`);
+                            ? `"${name}" session already exists for this exam`
+                            : `same session as row ${duplicate.where}`);
                     } else if (overlap) {
                         problems.push(`overlaps ${overlap.name} (${overlap.start}–${overlap.end})` +
                             (overlap.where === "existing" ? "" : ` from row ${overlap.where}`));
                     }
                 }
 
-                const label = [code, date && formatDate(date), name].filter(Boolean).join(" · ");
+                const label = [code, name].filter(Boolean).join(" · ");
                 if (problems.length) {
                     errors.push({ row: row.excelRow, label, message: problems.join(", ") });
                 } else {
-                    accepted.push({ examId: exam.id, date, name, start, end, where: row.excelRow });
+                    accepted.push({ examId: exam.id, name, start, end, where: row.excelRow });
                     valid.push({
                         excelRow: row.excelRow,
                         label,
-                        payload: { exam: exam.id, date, slot_name: name, start_time: start, end_time: end }
+                        payload: { exam: exam.id, session: name, start_time: start, end_time: end }
                     });
                 }
             });
@@ -638,6 +627,7 @@
         if (!button) return;
         if (button.dataset.action === "edit") openEditModal(button.dataset.id);
         if (button.dataset.action === "delete") openDeleteModal(button.dataset.id);
+        if (button.dataset.action === "reopen") reopenSlot(button.dataset.id);
     });
 
     const applyFilters = () => { view.page = 1; render(); };

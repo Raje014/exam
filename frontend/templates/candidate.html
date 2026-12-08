@@ -6,7 +6,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/pages/crud.css' %}?v=20261204x">
-<link rel="stylesheet" href="{% static 'css/pages/candidate.css' %}?v=20261204x">
+<link rel="stylesheet" href="{% static 'css/pages/candidate.css' %}?v=20261207c">
 {% endblock %}
 
 {% block content %}
@@ -44,8 +44,9 @@
             <div><span>Photo Missing</span><h3 id="statWithoutPhoto">0</h3></div>
         </div>
         <div class="crud-stat-card">
-            <div class="stat-icon purple"><i class="bi bi-building"></i></div>
-            <div><span>Venues Allocated</span><h3 id="statVenues">0</h3></div>
+            <div class="stat-icon purple"><i class="bi bi-building-check"></i></div>
+            <div><span>Allocated</span><h3 id="statAllocated">0</h3>
+                <small class="text-muted" id="statNotAllocated"></small></div>
         </div>
     </div>
 
@@ -111,7 +112,7 @@
             <div class="crud-search">
                 <i class="bi bi-search"></i>
                 <input type="text" id="candidateSearch"
-                       placeholder="Search name, register number or exam..." autocomplete="off">
+                       placeholder="Search name, register / application no., exam, venue or hall..." autocomplete="off">
             </div>
             <span class="crud-search-count" id="searchCount">0 records</span>
         </div>
@@ -122,17 +123,16 @@
                 <thead>
                     <tr>
                         <th>S.no</th>
-                        <th><button type="button" class="sort-btn" data-sort="register_number">Register Number <i class="bi bi-arrow-down-up"></i></button></th>
-                        <th><button type="button" class="sort-btn" data-sort="name">Candidate Name <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="name">Candidate <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="register_number">Register No. <i class="bi bi-arrow-down-up"></i></button></th>
                         <th><button type="button" class="sort-btn" data-sort="exam">Exam <i class="bi bi-arrow-down-up"></i></button></th>
-                        <th><button type="button" class="sort-btn" data-sort="venue">Venue <i class="bi bi-arrow-down-up"></i></button></th>
-                        <th><button type="button" class="sort-btn" data-sort="date">Date <i class="bi bi-arrow-down-up"></i></button></th>
-                        <th><button type="button" class="sort-btn" data-sort="slot">Slot <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="venue">Venue · Hall <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="slot">Session <i class="bi bi-arrow-down-up"></i></button></th>
                         <th class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody id="candidateTableBody">
-                    <tr><td colspan="8" class="crud-empty">Loading candidates...</td></tr>
+                    <tr><td colspan="7" class="crud-empty">Loading candidates...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -173,7 +173,7 @@
                 <div class="modal-header">
                     <div>
                         <h5 class="modal-title" id="candidateModalTitle">New Candidate</h5>
-                        <p class="text-muted small mb-0">Enter the candidate details and allocation.</p>
+                        <p class="text-muted small mb-0">Candidate details, then where and when they write the exam.</p>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
@@ -194,37 +194,33 @@
                                     <small id="candidateNameError" class="crud-field-error"></small>
                                 </div>
                                 <div class="form-group">
-                                    <label for="candidateRegister">Register Number <span>*</span></label>
-                                    <input type="text" id="candidateRegister" class="form-control"
-                                           placeholder="e.g. TN123SSC0001" maxlength="12" required autocomplete="off">
-                                    <small id="candidateRegisterError" class="crud-field-error"></small>
-                                    <small class="crud-form-hint">Exactly 12 characters.</small>
+                                    <label for="candidateFather">Father's Name</label>
+                                    <input type="text" id="candidateFather" class="form-control"
+                                           placeholder="Enter father's name" maxlength="150">
+                                    <small id="candidateFatherError" class="crud-field-error"></small>
                                 </div>
                             </div>
 
-                            <div class="candidate-form-row-3 mb-3">
+                            <div class="crud-form-row mb-3">
                                 <div class="form-group">
-                                    <label for="candidateAge">Age</label>
-                                    <input type="number" id="candidateAge" class="form-control"
-                                           placeholder="Age" min="1" max="100">
-                                    <small id="candidateAgeError" class="crud-field-error"></small>
+                                    <label for="candidateRegister">Register Number <span>*</span></label>
+                                    <input type="text" id="candidateRegister" class="form-control"
+                                           placeholder="e.g. 0301076138" maxlength="50" required autocomplete="off">
+                                    <small id="candidateRegisterError" class="crud-field-error"></small>
                                 </div>
                                 <div class="form-group">
-                                    <label for="candidateGender">Gender</label>
-                                    <select id="candidateGender" class="form-select">
-                                        <option value="">Select</option>
-                                        <option value="Male">Male</option>
-                                        <option value="Female">Female</option>
-                                        <option value="Other">Other</option>
-                                    </select>
-                                    <small id="candidateGenderError" class="crud-field-error"></small>
+                                    <label for="candidateApplication">Application Number</label>
+                                    <input type="text" id="candidateApplication" class="form-control"
+                                           placeholder="e.g. 2230043719" maxlength="50" autocomplete="off">
+                                    <small id="candidateApplicationError" class="crud-field-error"></small>
                                 </div>
-                                <div class="form-group">
-                                    <label for="candidatePost">Post</label>
-                                    <input type="text" id="candidatePost" class="form-control"
-                                           placeholder="e.g. Assistant" maxlength="150">
-                                    <small id="candidatePostError" class="crud-field-error"></small>
-                                </div>
+                            </div>
+
+                            <div class="form-group mb-3">
+                                <label for="candidateAddress">Address</label>
+                                <textarea id="candidateAddress" class="form-control" rows="2"
+                                          placeholder="Candidate's address"></textarea>
+                                <small id="candidateAddressError" class="crud-field-error"></small>
                             </div>
 
                             <div class="form-group mb-3">
@@ -237,36 +233,40 @@
 
                             <p class="candidate-form-section">Exam Allocation</p>
 
-                            <div class="form-group mb-3">
-                                <label for="candidateExam">Exam <span>*</span></label>
-                                <select id="candidateExam" class="form-select" required>
-                                    <option value="">Select Exam</option>
-                                </select>
-                                <small id="candidateExamError" class="crud-field-error"></small>
+                            <div class="crud-form-row mb-3">
+                                <div class="form-group">
+                                    <label for="candidateExam">Exam <span>*</span></label>
+                                    <select id="candidateExam" class="form-select" required>
+                                        <option value="">Select Exam</option>
+                                    </select>
+                                    <small id="candidateExamError" class="crud-field-error"></small>
+                                    <small id="candidateExamDate" class="crud-form-hint"></small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="candidateSlot">Session <span>*</span></label>
+                                    <select id="candidateSlot" class="form-select" required disabled>
+                                        <option value="">Select Exam First</option>
+                                    </select>
+                                    <small id="candidateSlotError" class="crud-field-error"></small>
+                                </div>
                             </div>
 
-                            <div class="form-group mb-3">
-                                <label for="candidateDate">Date <span>*</span></label>
-                                <select id="candidateDate" class="form-select" required disabled>
-                                    <option value="">Select Exam First</option>
-                                </select>
-                                <small id="candidateDateError" class="crud-field-error"></small>
-                            </div>
-
-                            <div class="form-group mb-3">
-                                <label for="candidateSlot">Exam Slot <span>*</span></label>
-                                <select id="candidateSlot" class="form-select" required disabled>
-                                    <option value="">Select Date First</option>
-                                </select>
-                                <small id="candidateSlotError" class="crud-field-error"></small>
-                            </div>
-
-                            <div class="form-group">
-                                <label for="candidateVenue">Venue <span>*</span></label>
-                                <select id="candidateVenue" class="form-select" required>
-                                    <option value="">Select Venue</option>
-                                </select>
-                                <small id="candidateVenueError" class="crud-field-error"></small>
+                            <div class="crud-form-row">
+                                <div class="form-group">
+                                    <label for="candidateVenue">Venue <span>*</span></label>
+                                    <select id="candidateVenue" class="form-select" required>
+                                        <option value="">Select Venue</option>
+                                    </select>
+                                    <small id="candidateVenueError" class="crud-field-error"></small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="candidateHall">Hall Number <span>*</span></label>
+                                    <input type="text" id="candidateHall" class="form-control" list="candidateHallOptions"
+                                           placeholder="Select Venue First" maxlength="50" autocomplete="off" disabled>
+                                    <datalist id="candidateHallOptions"></datalist>
+                                    <small id="candidateHallError" class="crud-field-error"></small>
+                                    <small class="crud-form-hint">Pick an existing hall or type a new number.</small>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -297,7 +297,7 @@
             <div class="delete-modal-body">
                 <div class="delete-warning-icon"><i class="bi bi-trash3"></i></div>
                 <h6>Are you sure you want to delete <b id="deleteCandidateName">this candidate</b>?</h6>
-                <p>Their attendance records will also be removed.</p>
+                <p>Their allocation is removed too. Candidates with attendance already marked cannot be deleted.</p>
             </div>
             <div class="delete-modal-footer">
                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
@@ -342,7 +342,7 @@
 
 {% block extra_js %}
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script src="{% static 'js/crud_common.js' %}?v=20261207x"></script>
-<script src="{% static 'js/bulk_upload.js' %}?v=20261207x"></script>
-<script src="{% static 'js/candidate.js' %}?v=20261207x"></script>
+<script src="{% static 'js/crud_common.js' %}?v=20261207c"></script>
+<script src="{% static 'js/bulk_upload.js' %}?v=20261207b"></script>
+<script src="{% static 'js/candidate.js' %}?v=20261207c"></script>
 {% endblock %}

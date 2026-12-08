@@ -52,12 +52,12 @@
             <div><span>Today</span><h3 id="statToday">0</h3></div>
         </div>
         <div class="crud-stat-card">
-            <div class="stat-icon green"><i class="bi bi-calendar-plus"></i></div>
-            <div><span>Upcoming</span><h3 id="statUpcoming">0</h3></div>
+            <div class="stat-icon green"><i class="bi bi-check2-circle"></i></div>
+            <div><span>Completed</span><h3 id="statCompleted">0</h3></div>
         </div>
         <div class="crud-stat-card">
-            <div class="stat-icon purple"><i class="bi bi-journal-text"></i></div>
-            <div><span>Exams Scheduled</span><h3 id="statExams">0</h3></div>
+            <div class="stat-icon purple"><i class="bi bi-hourglass-split"></i></div>
+            <div><span>Active</span><h3 id="statActive">0</h3></div>
         </div>
     </div>
 
@@ -92,9 +92,8 @@
                 <label for="statusFilter">Status</label>
                 <select id="statusFilter" class="form-select">
                     <option value="">All</option>
-                    <option value="today">Today</option>
-                    <option value="upcoming">Upcoming</option>
-                    <option value="completed">Completed</option>
+                    <option value="ACTIVE">Active</option>
+                    <option value="COMPLETED">Completed</option>
                 </select>
             </div>
 
@@ -110,7 +109,7 @@
             <div class="crud-search">
                 <i class="bi bi-search"></i>
                 <input type="text" id="slotSearch"
-                       placeholder="Search exam, slot name or date..." autocomplete="off">
+                       placeholder="Search exam, session or date..." autocomplete="off">
             </div>
             <span class="crud-search-count" id="searchCount">0 records</span>
         </div>
@@ -123,7 +122,7 @@
                         <th>S.no</th>
                         <th><button type="button" class="sort-btn" data-sort="exam">Exam <i class="bi bi-arrow-down-up"></i></button></th>
                         <th><button type="button" class="sort-btn" data-sort="date">Date <i class="bi bi-arrow-down-up"></i></button></th>
-                        <th><button type="button" class="sort-btn" data-sort="slot_name">Slot <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="session">Session <i class="bi bi-arrow-down-up"></i></button></th>
                         <th><button type="button" class="sort-btn" data-sort="start_time">Start <i class="bi bi-arrow-down-up"></i></button></th>
                         <th><button type="button" class="sort-btn" data-sort="end_time">End <i class="bi bi-arrow-down-up"></i></button></th>
                         <th><button type="button" class="sort-btn" data-sort="duration">Duration <i class="bi bi-arrow-down-up"></i></button></th>
@@ -191,16 +190,9 @@
                         <small id="slotExamRange" class="crud-form-hint"></small>
                     </div>
 
-                    <div class="crud-form-row mb-3">
+                    <div class="mb-3">
                         <div class="form-group">
-                            <label for="slotDate">Date <span>*</span></label>
-                            <select id="slotDate" class="form-select" required disabled>
-                                <option value="">Select Exam First</option>
-                            </select>
-                            <small id="slotDateError" class="crud-field-error"></small>
-                        </div>
-                        <div class="form-group">
-                            <label for="slotName">Slot Name <span>*</span></label>
+                            <label for="slotName">Session <span>*</span></label>
                             <input type="text" id="slotName" class="form-control" list="slotNameOptions"
                                    placeholder="e.g. Forenoon" maxlength="20" required>
                             <datalist id="slotNameOptions">
@@ -268,7 +260,7 @@
 
 {% block extra_js %}
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script src="{% static 'js/crud_common.js' %}?v=20261204x"></script>
-<script src="{% static 'js/bulk_upload.js' %}?v=20261204x"></script>
-<script src="{% static 'js/exam_slot.js' %}?v=20261204x"></script>
+<script src="{% static 'js/crud_common.js' %}?v=20261207c"></script>
+<script src="{% static 'js/bulk_upload.js' %}?v=20261207b"></script>
+<script src="{% static 'js/exam_slot.js' %}?v=20261207b"></script>
 {% endblock %}

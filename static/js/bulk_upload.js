@@ -91,6 +91,123 @@
 
     const text = value => String(value ?? "").trim();
 
+    // ---------- Shared location + exam columns (candidate & invigilator uploads) ----------
+    //
+    // One Excel row carries everything; the server splits it into
+    // State -> District -> Center -> Venue -> Hall and Exam -> ExamSlot
+    // (see backend/views.py bulk_upload_record).
+
+    const ALLOCATION_COLUMNS = [
+        "state_name", "district_name",
+        "center_code", "center_name",
+        "venue_code", "venue_name", "venue_address", "venue_landmark", "venue_phone",
+        "hall_no",
+        "exam_code", "exam_name", "subject", "exam_date",
+        "session", "start_time", "end_time"
+    ];
+
+    // Columns that may be left blank (venue_code is generated when blank).
+    const ALLOCATION_OPTIONAL = ["venue_code", "venue_landmark", "venue_phone"];
+
+    // Max lengths from backend/models.py
+    const ALLOCATION_LIMITS = {
+        state_name: 100, district_name: 100,
+        center_code: 50, center_name: 200,
+        venue_code: 50, venue_name: 200, venue_landmark: 200,
+        hall_no: 50,
+        exam_code: 20, exam_name: 200, subject: 200,
+        session: 20
+    };
+
+    // "98765 43210", "+91 9876543210", 9876543210 -> "9876543210"
+    function normalizePhone(value) {
+        let digits = String(value ?? "").replace(/\D/g, "");
+        if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
+        if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
+        return digits;
+    }
+
+    /*
+     * Reads the shared columns of one row.
+     *   requireHall: hall_no must be filled (candidates); optional for invigilators.
+     *   exams: existing exams from /api/exams/, to catch a date clash early.
+     *   fileExams: Map shared across the rows of one file, to catch rows that
+     *              disagree about the same exam or session.
+     * Returns { payload, problems }.
+     */
+    function readAllocation(row, { requireHall = true, exams = [], fileExams = new Map() } = {}) {
+        const payload = {};
+        ALLOCATION_COLUMNS.forEach(column => { payload[column] = text(row[column]); });
+
+        payload.venue_phone = normalizePhone(row.venue_phone);
+        payload.exam_date = parseDate(row.exam_date);
+        payload.start_time = parseTime(row.start_time);
+        payload.end_time = parseTime(row.end_time);
+
+        const problems = [];
+        const optional = new Set(ALLOCATION_OPTIONAL);
+        if (!requireHall) optional.add("hall_no");
+
+        ALLOCATION_COLUMNS.forEach(column => {
+            if (optional.has(column)) return;
+            if (!text(row[column])) problems.push(`${column.replaceAll("_", " ")} missing`);
+        });
+
+        Object.entries(ALLOCATION_LIMITS).forEach(([column, max]) => {
+            if (payload[column] && payload[column].length > max) {
+                problems.push(`${column.replaceAll("_", " ")} longer than ${max} characters`);
+            }
+        });
+
+        if (text(row.exam_date) && !payload.exam_date) problems.push("invalid exam date");
+        if (text(row.start_time) && !payload.start_time) problems.push("invalid start time");
+        if (text(row.end_time) && !payload.end_time) problems.push("invalid end time");
+        if (payload.start_time && payload.end_time && payload.start_time >= payload.end_time) {
+            problems.push("end time must be later than start time");
+        }
+        if (text(row.venue_phone) && payload.venue_phone.length !== 10) {
+            problems.push(`venue phone must be 10 digits ("${text(row.venue_phone)}")`);
+        }
+
+        // Existing exam in the database: same code must keep the same name and date
+        const examKey = payload.exam_code.toLowerCase();
+        const existing = exams.find(exam => String(exam.exam_code).toLowerCase() === examKey);
+        if (existing && payload.exam_code) {
+            if (payload.exam_name && existing.exam_name !== payload.exam_name) {
+                problems.push(`exam code ${payload.exam_code} already belongs to "${existing.exam_name}"`);
+            }
+            if (payload.exam_date && existing.exam_date !== payload.exam_date) {
+                problems.push(`exam ${payload.exam_code} is already scheduled on ${existing.exam_date}`);
+            }
+        }
+
+        // Rows of the same file must agree with each other
+        if (payload.exam_code) {
+            const seen = fileExams.get(examKey);
+            if (!seen) {
+                fileExams.set(examKey, {
+                    row: row.excelRow,
+                    exam_name: payload.exam_name,
+                    exam_date: payload.exam_date,
+                    sessions: new Map()
+                });
+            } else if (seen.exam_name !== payload.exam_name || seen.exam_date !== payload.exam_date) {
+                problems.push(`exam ${payload.exam_code} has a different name or date than row ${seen.row}`);
+            }
+
+            const exam = fileExams.get(examKey);
+            const sessionKey = payload.session.toLowerCase();
+            const timing = `${payload.start_time}-${payload.end_time}`;
+            if (payload.session && !exam.sessions.has(sessionKey)) {
+                exam.sessions.set(sessionKey, { row: row.excelRow, timing });
+            } else if (payload.session && exam.sessions.get(sessionKey).timing !== timing) {
+                problems.push(`session "${payload.session}" has different times than row ${exam.sessions.get(sessionKey).row}`);
+            }
+        }
+
+        return { payload, problems };
+    }
+
     // ---------- Excel reading / writing ----------
 
     function readSheet(file, requiredColumns) {
@@ -300,5 +417,8 @@
         return { open, refresh: renderPreview };
     }
 
-    window.Bulk = { setup, parseDate, parseTime, parseBool, text, readSheet, downloadTemplate };
+    window.Bulk = {
+        setup, parseDate, parseTime, parseBool, text, readSheet, downloadTemplate,
+        normalizePhone, readAllocation, ALLOCATION_COLUMNS
+    };
 })();

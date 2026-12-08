@@ -1,36 +1,46 @@
-from rest_framework import viewsets, status
-from rest_framework.decorators import api_view, permission_classes, authentication_classes, action
-from rest_framework.permissions import AllowAny, IsAuthenticated
-from backend.authentication import *
-from django.contrib.auth.hashers import check_password
+
+from rest_framework import viewsets
+from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.views import APIView
-from django.contrib.auth import authenticate, login, logout
-from django.db.models import Q
-from django.db import transaction
+
 from django.utils import timezone
-from django.conf import settings
-from datetime import timedelta
-from django.shortcuts import render
-import secrets
-import jwt
+
+from backend.authentication import (
+    InvigilatorJWTAuthentication,
+    IsInvigilatorAuthenticated
+)
+
 from backend.models import *
 from backend.serializers import *
 
+
+# =====================================================
 # INVIGILATOR
+# =====================================================
+
 class InvigilatorViewSet(viewsets.ModelViewSet):
 
     queryset = Invigilator.objects.all().order_by("-id")
+
     serializer_class = InvigilatorSerializer
 
     def get_queryset(self):
+
         queryset = super().get_queryset()
+
         is_active = self.request.query_params.get("is_active")
+
         if is_active is not None:
+
             queryset = queryset.filter(
                 is_active=is_active.lower() == "true"
             )
+
         return queryset
+
+    # -----------------------------------------
+    # GET: Logged-in invigilator details
+    # -----------------------------------------
 
     @action(
         detail=False,
@@ -39,56 +49,112 @@ class InvigilatorViewSet(viewsets.ModelViewSet):
         authentication_classes=[InvigilatorJWTAuthentication],
         permission_classes=[IsInvigilatorAuthenticated]
     )
-    # api for fetching the invigilator
     def me(self, request):
+
         invigilator = request.user
+
         return Response({
+
             "id": invigilator.id,
+
             "invigilator_id": invigilator.invigilator_id,
+
             "name": invigilator.name,
-            "phone_number": invigilator.phone_number,
+
+            "phone_number": invigilator.phone_number
+
         })
 
+
+# =====================================================
 # INVIGILATOR ASSIGNMENT
+# =====================================================
+
 class InvigilatorAssignmentViewSet(viewsets.ModelViewSet):
 
     queryset = InvigilatorAssignment.objects.select_related(
+
         "invigilator",
+
         "venue",
-        "venue__city",
-        "venue__city__district",
-        "venue__city__district__state",
+        "venue__center",
+        "venue__center__district",
+        "venue__center__district__state",
+
         "slot",
-        "slot__exam"
+        "slot__exam",
+
+        "hall"
+
     ).all().order_by("-id")
 
     serializer_class = InvigilatorAssignmentSerializer
 
+    # -----------------------------------------
+    # FILTER ASSIGNMENTS
+    # -----------------------------------------
+
     def get_queryset(self):
+
         queryset = super().get_queryset()
 
-        invigilator_id = self.request.query_params.get("invigilator_id")
-        venue_id = self.request.query_params.get("venue_id")
-        slot_id = self.request.query_params.get("slot_id")
-        is_active = self.request.query_params.get("is_active")
+        invigilator_id = self.request.query_params.get(
+            "invigilator_id"
+        )
+
+        venue_id = self.request.query_params.get(
+            "venue_id"
+        )
+
+        slot_id = self.request.query_params.get(
+            "slot_id"
+        )
+
+        hall_id = self.request.query_params.get(
+            "hall_id"
+        )
+
+        is_active = self.request.query_params.get(
+            "is_active"
+        )
 
         if invigilator_id:
-            queryset = queryset.filter(invigilator_id=invigilator_id)
+
+            queryset = queryset.filter(
+                invigilator_id=invigilator_id
+            )
 
         if venue_id:
-            queryset = queryset.filter(venue_id=venue_id)
+
+            queryset = queryset.filter(
+                venue_id=venue_id
+            )
 
         if slot_id:
-            queryset = queryset.filter(slot_id=slot_id)
+
+            queryset = queryset.filter(
+                slot_id=slot_id
+            )
+
+        if hall_id:
+
+            queryset = queryset.filter(
+                hall_id=hall_id
+            )
 
         if is_active is not None:
+
             queryset = queryset.filter(
                 is_active=is_active.lower() == "true"
             )
 
         return queryset
 
-    # API: Fetch all today's assignments for logged-in invigilator
+    # -----------------------------------------
+    # GET: Today's assignments for logged-in
+    # invigilator (Mobile API)
+    # -----------------------------------------
+
     @action(
         detail=False,
         methods=["get"],
@@ -99,89 +165,202 @@ class InvigilatorAssignmentViewSet(viewsets.ModelViewSet):
     def current_assignment(self, request):
 
         invigilator = request.user
+
         today = timezone.localdate()
 
+        # -----------------------------------------
+        # 1. Fetch today's active assignments
+        # -----------------------------------------
+
         assignments = InvigilatorAssignment.objects.filter(
+
             invigilator=invigilator,
+
             is_active=True,
+
             venue__is_active=True,
-            slot__date=today,
-            slot__exam__isnull=False
+
+            slot__exam__exam_date=today
+
         ).select_related(
+
             "venue",
-            "venue__city",
-            "venue__city__district",
-            "venue__city__district__state",
+            "venue__center",
+            "venue__center__district",
+            "venue__center__district__state",
+
             "slot",
-            "slot__exam"
+            "slot__exam",
+
+            "hall"
+
         ).order_by(
+
             "slot__start_time",
+
             "venue__venue_name"
+
         )
 
         assignment_data = []
 
+        # -----------------------------------------
+        # 2. Prepare assignment details
+        # -----------------------------------------
+
         for assignment in assignments:
 
             slot = assignment.slot
+
             exam = slot.exam
+
             venue = assignment.venue
+
+            hall = assignment.hall
+
+            center = venue.center
+
+            district = center.district
+
+            state = district.state
 
             assignment_data.append({
 
                 "assignment_id": assignment.id,
 
+                # Exam details
                 "exam": {
+
                     "id": exam.id,
+
                     "exam_code": exam.exam_code,
-                    "exam_name": exam.exam_name
+
+                    "exam_name": exam.exam_name,
+
+                    "subject": exam.subject,
+
+                    "exam_date": exam.exam_date
+
                 },
 
+                # Slot details
                 "slot": {
+
                     "id": slot.id,
-                    "slot_name": slot.slot_name,
-                    "date": slot.date,
+
+                    "session": slot.session,
+
                     "start_time": slot.start_time,
+
                     "end_time": slot.end_time
+
                 },
 
+                # Venue details
                 "venue": {
+
                     "id": venue.id,
+
                     "venue_code": venue.venue_code,
+
                     "venue_name": venue.venue_name,
-                    "address": venue.address,
-                    "city": venue.city.name,
-                    "district": venue.city.district.name,
-                    "state": venue.city.district.state.name
+
+                    "venue_address": venue.venue_address,
+
+                    "venue_landmark": venue.venue_landmark,
+
+                    "venue_phone": venue.venue_phone
+
+                },
+
+                # Hall details
+                "hall": {
+
+                    "id": hall.id,
+
+                    "hall_no": hall.hall_no
+
+                } if hall else None,
+
+                # Location hierarchy
+                "center": {
+
+                    "id": center.id,
+
+                    "center_code": center.center_code,
+
+                    "center_name": center.center_name
+
+                },
+
+                "district": {
+
+                    "id": district.id,
+
+                    "district_name": district.district_name
+
+                },
+
+                "state": {
+
+                    "id": state.id,
+
+                    "state_name": state.state_name
+
                 }
 
             })
 
+        # -----------------------------------------
+        # 3. No assignments found
+        # -----------------------------------------
+
         if not assignment_data:
+
             return Response({
+
                 "message": "No exam assigned for today",
+
                 "invigilator": {
+
                     "id": invigilator.id,
+
                     "invigilator_id": invigilator.invigilator_id,
+
                     "name": invigilator.name,
+
                     "phone_number": invigilator.phone_number
+
                 },
+
                 "assignment_count": 0,
+
                 "assignments": []
+
             })
+
+        # -----------------------------------------
+        # 4. Successful response
+        # -----------------------------------------
 
         return Response({
 
             "message": "Today's assignments fetched successfully",
 
             "invigilator": {
+
                 "id": invigilator.id,
+
                 "invigilator_id": invigilator.invigilator_id,
+
                 "name": invigilator.name,
+
                 "phone_number": invigilator.phone_number
+
             },
 
             "assignment_count": len(assignment_data),
+
             "assignments": assignment_data
 
         })

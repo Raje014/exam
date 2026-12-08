@@ -1,9 +1,9 @@
-
 from rest_framework.decorators import (
     api_view,
     authentication_classes,
     permission_classes,
 )
+
 from backend.authentication import (
     InvigilatorJWTAuthentication,
     IsInvigilatorAuthenticated
@@ -13,7 +13,9 @@ from rest_framework.response import Response
 from rest_framework import status
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
+
 from backend.models import *
 
 
@@ -25,6 +27,7 @@ def submit_attendance_summary(request):
     invigilator = request.user
 
     assignment_id = request.data.get("assignment_id")
+    submit_status = str(request.data.get("status") or "").strip().upper()
 
     if not assignment_id:
         return Response(
@@ -32,8 +35,16 @@ def submit_attendance_summary(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
+    # The slot is completed only when the app explicitly says so.
+    if submit_status != "COMPLETED":
+        return Response(
+            {"error": 'status must be "COMPLETED"'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
     try:
         assignment_id = int(assignment_id)
+
     except (ValueError, TypeError):
         return Response(
             {"error": "Invalid assignment ID"},
@@ -41,14 +52,19 @@ def submit_attendance_summary(request):
         )
 
     try:
+
         with transaction.atomic():
 
-            # Validate that this assignment belongs to the logged-in invigilator.
-            assignment = InvigilatorAssignment.objects.select_for_update().select_related(
+            # -----------------------------------------
+            # 1. Validate invigilator assignment
+            # -----------------------------------------
+
+            assignment = InvigilatorAssignment.objects.select_for_update(of=("self",)).select_related(
                 "invigilator",
                 "venue",
                 "slot",
-                "slot__exam"
+                "slot__exam",
+                "hall"
             ).get(
                 id=assignment_id,
                 invigilator=invigilator,
@@ -59,36 +75,65 @@ def submit_attendance_summary(request):
             venue = assignment.venue
             slot = assignment.slot
             exam = slot.exam
+            hall = assignment.hall
 
-            # 1. Calculate total allocated candidates.
-            total_candidates = Candidate.objects.filter(
-                exam=exam,
+            # -----------------------------------------
+            # 2. Fetch allocated candidates
+            # -----------------------------------------
+
+            # allocations = CandidateAllocation.objects.filter(
+            #     exam=exam if False else slot__exam=exam,
+            #     venue=venue,
+            #     slot=slot,
+            #     is_active=True
+            # )
+
+            allocations = CandidateAllocation.objects.filter(
+                slot__exam=exam,
                 venue=venue,
-                slot=slot
-            ).count()
+                slot=slot,
+                is_active=True
+            )
+
+            # If assignment is for a specific hall,
+            # calculate only that hall's candidates.
+
+            if hall:
+                allocations = allocations.filter(
+                    hall=hall
+                )
+
+            total_candidates = allocations.count()
 
             if total_candidates == 0:
+
                 return Response(
-                    {"error": "No candidates allocated to this venue and slot"},
+                    {
+                        "error": "No candidates allocated to this venue and slot"
+                    },
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
-            # 2. Fetch shared attendance records for this venue and slot.
+            # -----------------------------------------
+            # 3. Fetch attendance records
+            # -----------------------------------------
+
             attendance = AttendanceVerification.objects.filter(
-                venue=venue,
-                slot=slot,
-                candidate__exam=exam
+                allocation__in=allocations
             )
 
-            # 3. Calculate attendance counts.
+            # -----------------------------------------
+            # 4. Calculate attendance counts
+            # -----------------------------------------
+
             completed_count = attendance.count()
 
             present_count = attendance.filter(
-                attendance_status="present"
+                attendance_status="PRESENT"
             ).count()
 
             absent_count = attendance.filter(
-                attendance_status="absent"
+                attendance_status="ABSENT"
             ).count()
 
             pending_count = max(
@@ -96,89 +141,169 @@ def submit_attendance_summary(request):
                 0
             )
 
-            # 4. Calculate face matching counts.
+            # -----------------------------------------
+            # 5. Calculate face matching counts
+            # -----------------------------------------
+
             matched_count = attendance.filter(
-                match_status="matched"
+                match_status="MATCHED"
             ).count()
 
             mismatched_count = attendance.filter(
-                match_status="not_matched"
+                match_status="MISMATCH"
             ).count()
 
+            # -----------------------------------------
+            # 6. Calculate submission status
+            # -----------------------------------------
+
             submission_status = (
-                "completed" if pending_count == 0 else "partial"
+                "COMPLETED"
+                if pending_count == 0
+                else "PARTIAL"
             )
 
             submitted_time = timezone.now()
 
-            # 5. Store summary for this invigilator, venue and slot.
+            # -----------------------------------------
+            # 7. Save submission
+            # -----------------------------------------
+
             summary, created = InvigilatorAttendanceSubmission.objects.update_or_create(
+
                 invigilator=invigilator,
+
                 venue=venue,
+
                 slot=slot,
+
                 defaults={
-                    "total_candidates": total_candidates,
-                    "completed_count": completed_count,
-                    "pending_count": pending_count,
-                    "present_count": present_count,
-                    "absent_count": absent_count,
-                    "matched_count": matched_count,
-                    "mismatched_count": mismatched_count,
-                    "submission_status": submission_status,
-                    "submitted_at": submitted_time,
+
+                    "is_submitted": True,
+
+                    "submitted_at": submitted_time
+
                 }
             )
 
+            # -----------------------------------------
+            # 8. Complete the slot when every assigned
+            #    invigilator of this slot has submitted
+            # -----------------------------------------
+
+            slot = ExamSlot.objects.select_for_update().get(pk=slot.pk)
+            submitted_count, assignment_count = slot.refresh_completion()
+
+        # -----------------------------------------
+        # 9. Return response
+        # -----------------------------------------
+
         return Response(
+
             {
                 "message": "Attendance summary submitted successfully",
+
                 "submission": {
+
                     "submission_id": summary.id,
-                    "submission_status": summary.submission_status,
+
+                    "is_submitted": summary.is_submitted,
+
+                    "submission_status": submission_status,
 
                     "invigilator": {
+
                         "id": invigilator.id,
+
                         "invigilator_id": invigilator.invigilator_id,
+
                         "name": invigilator.name
+
                     },
 
                     "exam": {
+
                         "id": exam.id,
+
+                        "exam_code": exam.exam_code,
+
                         "exam_name": exam.exam_name
+
                     },
 
                     "venue": {
+
                         "id": venue.id,
+
                         "venue_code": venue.venue_code,
+
                         "venue_name": venue.venue_name
+
                     },
 
+                    "hall": {
+
+                        "id": hall.id,
+
+                        "hall_no": hall.hall_no
+
+                    } if hall else None,
+
                     "slot": {
+
                         "id": slot.id,
-                        "slot_name": slot.slot_name,
-                        "date": slot.date,
+
+                        "session": slot.session,
+
+                        "exam_date": exam.exam_date,
+
                         "start_time": slot.start_time,
-                        "end_time": slot.end_time
+
+                        "end_time": slot.end_time,
+
+                        "status": slot.status,
+
+                        "completed_at": slot.completed_at,
+
+                        "submitted_invigilators": submitted_count,
+
+                        "total_invigilators": assignment_count
+
                     },
 
                     "attendance_summary": {
-                        "total_candidates": summary.total_candidates,
-                        "completed": summary.completed_count,
-                        "pending": summary.pending_count,
-                        "present": summary.present_count,
-                        "absent": summary.absent_count,
-                        "matched": summary.matched_count,
-                        "mismatched": summary.mismatched_count
+
+                        "total_candidates": total_candidates,
+
+                        "completed": completed_count,
+
+                        "pending": pending_count,
+
+                        "present": present_count,
+
+                        "absent": absent_count,
+
+                        "matched": matched_count,
+
+                        "mismatched": mismatched_count
+
                     },
 
                     "submitted_at": summary.submitted_at
+
                 }
+
             },
+
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK
+
         )
 
     except InvigilatorAssignment.DoesNotExist:
+
         return Response(
-            {"error": "Assignment not found or you are not assigned to this venue and slot"},
+            {
+                "error": "Assignment not found or you are not assigned to this venue and slot"
+            },
             status=status.HTTP_404_NOT_FOUND
         )

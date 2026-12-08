@@ -1,36 +1,97 @@
+
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .views import *
 from views_seperate.init import *
 
 router = DefaultRouter()
+
+# Exam
 router.register("exams", ExamViewSet, basename="exam")
 router.register("exam-slots", ExamSlotViewSet, basename="exam-slot")
+
+# Location hierarchy
 router.register("states", StateViewSet, basename="state")
 router.register("districts", DistrictViewSet, basename="district")
-router.register("cities", CityViewSet, basename="city")
+router.register("centers", CenterViewSet, basename="center")
 router.register("venues", VenueViewSet, basename="venue")
+router.register("halls", HallViewSet, basename="hall")
+
+# Invigilator
 router.register("invigilators", InvigilatorViewSet, basename="invigilator")
-router.register("invigilator-assignments",InvigilatorAssignmentViewSet,basename="invigilator-assignment")
+router.register(
+    "invigilator-assignments",
+    InvigilatorAssignmentViewSet,
+    basename="invigilator-assignment"
+)
+
+# Candidate
 router.register("candidates", CandidateViewSet, basename="candidate")
+router.register(
+    "candidate-allocations",
+    CandidateAllocationViewSet,
+    basename="candidate-allocation"
+)
+
+# Attendance-related records
+router.register(
+    "attendance-verifications",
+    AttendanceVerificationViewSet,
+    basename="attendance-verification"
+)
+router.register(
+    "attendance-sync-logs",
+    AttendanceSyncLogViewSet,
+    basename="attendance-sync-log"
+)
+router.register(
+    "invigilator-attendance-submissions",
+    InvigilatorAttendanceSubmissionViewSet,
+    basename="invigilator-attendance-submission"
+)
 
 
 urlpatterns = [
-    # login api
-    path("invigilator/login/", invigilator_login),
-    path("invigilator/verify-otp/", verify_otp),
+    # Invigilator login and OTP
+    path("invigilator/login/", invigilator_login, name="invigilator-login"),
+    path("invigilator/verify-otp/", verify_otp, name="verify-otp"),
+    path(
+        "invigilator/change-password/",
+        invigilator_change_password,
+        name="invigilator-change-password"
+    ),
 
-    # attence sync api
+    # Attendance
     path("attendance/", attendance_list, name="attendance-list"),
-    path("attendance/sync/",AttendanceSyncAPIView.as_view(),name="attendance-sync"),
-    path("invigilator_a_sync/submit-summary/",submit_attendance_summary,name="submit-attendance-summary"),
+    path(
+        "attendance/sync/",
+        AttendanceSyncAPIView.as_view(),
+        name="attendance-sync"
+    ),
+    path(
+        "invigilator_a_sync/submit-summary/",
+        submit_attendance_summary,
+        name="submit-attendance-summary"
+    ),
 
-    # candidates
+    # Candidate operations
     path("candidates/push/", push_candidates, name="push-candidates"),
-    path("bulk-upload/<str:record_type>/", bulk_upload_record, name="bulk-upload-record"),
-    path("candidate-releases/", candidate_release_list, name="candidate-releases"),
-    path("invigilator/candidates/",get_invigilator_candidates,name="invigilator-candidates"),
+    path(
+        "bulk-upload/<str:record_type>/",
+        bulk_upload_record,
+        name="bulk-upload-record"
+    ),
+    path(
+        "candidate-releases/",
+        candidate_release_list,
+        name="candidate-releases"
+    ),
+    path(
+        "invigilator/candidates/",
+        get_invigilator_candidates,
+        name="invigilator-candidates"
+    ),
 
-    # router login
-    path('', include(router.urls)),
+    # Router URLs
+    path("", include(router.urls)),
 ]

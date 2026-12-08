@@ -1,44 +1,60 @@
+
+from django.utils import timezone
 from rest_framework import serializers
 from .models import *
 
-# exam
+
+# =========================================================
+# EXAM
+# =========================================================
+
 class ExamSerializer(serializers.ModelSerializer):
     class Meta:
         model = Exam
         fields = "__all__"
         read_only_fields = ["id", "created_at"]
 
-    def validate(self, data):
-        from_date = data.get(
-            "from_date",
-            self.instance.from_date if self.instance else None
-        )
-        to_date = data.get(
-            "to_date",
-            self.instance.to_date if self.instance else None
-        )
 
-        if from_date and to_date and to_date < from_date:
-            raise serializers.ValidationError(
-                "To date cannot be earlier than from date."
-            )
-        return data
+# =========================================================
+# EXAM SLOT
+# =========================================================
 
-# exam slot
 class ExamSlotSerializer(serializers.ModelSerializer):
+    exam_code = serializers.CharField(source="exam.exam_code", read_only=True)
+    exam_name = serializers.CharField(source="exam.exam_name", read_only=True)
+    exam_date = serializers.DateField(source="exam.exam_date", read_only=True)
+    submitted_count = serializers.SerializerMethodField()
+    assignment_count = serializers.SerializerMethodField()
+
     class Meta:
         model = ExamSlot
         fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at", "completed_at"]
+
+    def _progress(self, slot):
+        if not hasattr(slot, "_progress_cache"):
+            slot._progress_cache = slot.submission_progress()
+        return slot._progress_cache
+
+    def get_submitted_count(self, slot):
+        return self._progress(slot)[0]
+
+    def get_assignment_count(self, slot):
+        return self._progress(slot)[1]
+
+    def update(self, instance, validated_data):
+        # Admin can reopen a slot (COMPLETED -> ACTIVE) or close it manually.
+        new_status = validated_data.get("status")
+        if new_status and new_status != instance.status:
+            validated_data["completed_at"] = (
+                timezone.now() if new_status == ExamSlot.STATUS_COMPLETED else None
+            )
+        return super().update(instance, validated_data)
 
     def validate(self, data):
         exam = data.get(
             "exam",
             self.instance.exam if self.instance else None
-        )
-        date = data.get(
-            "date",
-            self.instance.date if self.instance else None
         )
         start_time = data.get(
             "start_time",
@@ -54,97 +70,106 @@ class ExamSlotSerializer(serializers.ModelSerializer):
                 "End time must be after start time."
             )
 
-        if exam and date and not (exam.from_date <= date <= exam.to_date):
+        if exam and not exam.is_active:
             raise serializers.ValidationError(
-                "Slot date must be within the exam dates."
+                "Cannot create a slot for an inactive exam."
             )
 
         return data
 
-# locations => state
+
+# =========================================================
+# STATE
+# =========================================================
+
 class StateSerializer(serializers.ModelSerializer):
     class Meta:
         model = State
         fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at"]
 
-# district
+
+# =========================================================
+# DISTRICT
+# =========================================================
+
 class DistrictSerializer(serializers.ModelSerializer):
     class Meta:
         model = District
         fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at"]
 
-# city
-class CitySerializer(serializers.ModelSerializer):
+
+# =========================================================
+# CENTER
+# =========================================================
+
+class CenterSerializer(serializers.ModelSerializer):
     class Meta:
-        model = City
+        model = Center
         fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at"]
 
-# venue
+
+# =========================================================
+# VENUE
+# =========================================================
+
 class VenueSerializer(serializers.ModelSerializer):
     class Meta:
         model = Venue
         fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at"]
 
-    def validate(self, data):
-        city = data.get(
-            "city",
-            self.instance.city if self.instance else None
-        )
 
-        if city and not city.district.state:
-            raise serializers.ValidationError(
-                "Selected city must belong to a district and state."
-            )
+# =========================================================
+# HALL
+# =========================================================
 
-        return data
+class HallSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Hall
+        fields = "__all__"
+        read_only_fields = ["id", "created_at"]
 
-# invigilator
-# class InvigilatorSerializer(serializers.ModelSerializer):
-#     class Meta:
-#         model = Invigilator
-#         fields = "__all__"
-#         read_only_fields = ["id", "created_at"]
+
+# =========================================================
+# INVIGILATOR
+# =========================================================
 
 class InvigilatorSerializer(serializers.ModelSerializer):
-
     class Meta:
         model = Invigilator
-        fields = "__all__"
-        # read_only_fields = ("invigilator_id", "password")   # use this when IDs are auto-generated
-        read_only_fields = ("password",)
-        # Invigilator ID is entered manually (auto-generation is disabled in the model).
-        extra_kwargs = {
-            "invigilator_id": {"required": True, "allow_null": False, "allow_blank": False},
-        }
+        exclude = ["password"]
+        read_only_fields = ["id", "must_change_password", "created_at", "updated_at"]
 
-    def create(self, validated_data):
-        # Initial password is the registered phone number.
-        # Store only its hash.
-        phone_number = validated_data["phone_number"]
-        validated_data["password"] = make_password(phone_number)
 
-        return super().create(validated_data)
+# =========================================================
+# INVIGILATOR OTP
+# =========================================================
 
-# invigilator verify
 class InvigilatorOTPSerializer(serializers.ModelSerializer):
     class Meta:
         model = InvigilatorOTP
         fields = [
             "id",
             "invigilator",
-            "phone_number",
+            "otp",
             "created_at",
             "expires_at",
-            "verified_at",
             "is_used",
         ]
-        read_only_fields = fields
+        read_only_fields = [
+            "id",
+            "created_at",
+            "is_used",
+        ]
 
-# invigilator assign
+
+# =========================================================
+# INVIGILATOR ASSIGNMENT
+# =========================================================
+
 class InvigilatorAssignmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = InvigilatorAssignment
@@ -160,6 +185,14 @@ class InvigilatorAssignmentSerializer(serializers.ModelSerializer):
             "venue",
             self.instance.venue if self.instance else None
         )
+        slot = data.get(
+            "slot",
+            self.instance.slot if self.instance else None
+        )
+        hall = data.get(
+            "hall",
+            self.instance.hall if self.instance else None
+        )
 
         if invigilator and not invigilator.is_active:
             raise serializers.ValidationError(
@@ -171,12 +204,102 @@ class InvigilatorAssignmentSerializer(serializers.ModelSerializer):
                 "Cannot assign an inactive venue."
             )
 
+        if slot and not slot.is_active:
+            raise serializers.ValidationError(
+                "Cannot assign an inactive exam slot."
+            )
+
+        if hall and venue and hall.venue_id != venue.id:
+            raise serializers.ValidationError(
+                "Selected hall does not belong to the selected venue."
+            )
+
         return data
 
-# candidate 
+
+# =========================================================
+# CANDIDATE
+# =========================================================
+
 class CandidateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Candidate
+        fields = "__all__"
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate(self, data):
+        exam = data.get(
+            "exam",
+            self.instance.exam if self.instance else None
+        )
+
+        if exam and not exam.is_active:
+            raise serializers.ValidationError(
+                "Cannot add a candidate to an inactive exam."
+            )
+
+        return data
+
+
+# =========================================================
+# CANDIDATE ALLOCATION
+# =========================================================
+
+class CandidateAllocationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CandidateAllocation
+        fields = "__all__"
+        read_only_fields = ["id", "allocated_at"]
+
+    def validate(self, data):
+        candidate = data.get(
+            "candidate",
+            self.instance.candidate if self.instance else None
+        )
+        slot = data.get(
+            "slot",
+            self.instance.slot if self.instance else None
+        )
+        venue = data.get(
+            "venue",
+            self.instance.venue if self.instance else None
+        )
+        hall = data.get(
+            "hall",
+            self.instance.hall if self.instance else None
+        )
+
+        if candidate and slot:
+            if candidate.exam_id != slot.exam_id:
+                raise serializers.ValidationError(
+                    "Candidate and slot must belong to the same exam."
+                )
+
+        if venue and not venue.is_active:
+            raise serializers.ValidationError(
+                "Cannot allocate a candidate to an inactive venue."
+            )
+
+        if hall and not hall.is_active:
+            raise serializers.ValidationError(
+                "Cannot allocate a candidate to an inactive hall."
+            )
+
+        if hall and venue and hall.venue_id != venue.id:
+            raise serializers.ValidationError(
+                "Selected hall does not belong to the selected venue."
+            )
+
+        return data
+
+
+# =========================================================
+# CANDIDATE RELEASE
+# =========================================================
+
+class CandidateReleaseSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CandidateRelease
         fields = "__all__"
         read_only_fields = ["id", "created_at"]
 
@@ -189,34 +312,76 @@ class CandidateSerializer(serializers.ModelSerializer):
             "slot",
             self.instance.slot if self.instance else None
         )
-        venue = data.get(
-            "venue",
-            self.instance.venue if self.instance else None
-        )
 
-        if exam and slot and slot.exam_id != exam.id:
+        if exam and slot and exam.id != slot.exam_id:
             raise serializers.ValidationError(
                 "Selected slot does not belong to the selected exam."
             )
 
-        if venue and not venue.is_active:
-            raise serializers.ValidationError(
-                "Cannot allocate a candidate to an inactive venue."
-            )
-
         return data
 
-# attendence
-class AttendanceSyncRecordSerializer(serializers.Serializer):
-    device_record_id = serializers.UUIDField()
-    candidate_id = serializers.IntegerField()
-    venue_id = serializers.IntegerField()
-    slot_id = serializers.IntegerField()
-    attendance_status = serializers.ChoiceField(choices=["present", "absent"])
-    match_status = serializers.ChoiceField(choices=["matched", "pending", "not_matched"])
-    verified_at = serializers.DateTimeField()
 
+# =========================================================
+# ATTENDANCE VERIFICATION
+# =========================================================
+
+class AttendanceVerificationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AttendanceVerification
+        fields = "__all__"
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+# =========================================================
+# ATTENDANCE SYNC RECORD
+# =========================================================
+
+class AttendanceSyncRecordSerializer(serializers.Serializer):
+    allocation_id = serializers.IntegerField()
+    attendance_status = serializers.ChoiceField(
+        choices=["PRESENT", "ABSENT"]
+    )
+    match_status = serializers.ChoiceField(
+        choices=["MATCHED", "MISMATCH", "PENDING"]
+    )
+    verified_at = serializers.DateTimeField(required=False, allow_null=True)
+
+
+# =========================================================
+# ATTENDANCE SYNC REQUEST
+# =========================================================
 
 class AttendanceSyncRequestSerializer(serializers.Serializer):
-    device_id = serializers.CharField(max_length=150, required=False, allow_null=True, allow_blank=True)
-    records = AttendanceSyncRecordSerializer(many=True, allow_empty=False)
+    device_id = serializers.CharField(
+        max_length=100,
+        required=False,
+        allow_null=True,
+        allow_blank=True
+    )
+
+    records = AttendanceSyncRecordSerializer(
+        many=True,
+        allow_empty=False
+    )
+
+
+# =========================================================
+# ATTENDANCE SYNC LOG
+# =========================================================
+
+class AttendanceSyncLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AttendanceSyncLog
+        fields = "__all__"
+        read_only_fields = ["id", "created_at"]
+
+
+# =========================================================
+# INVIGILATOR ATTENDANCE SUBMISSION
+# =========================================================
+
+class InvigilatorAttendanceSubmissionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = InvigilatorAttendanceSubmission
+        fields = "__all__"
+        read_only_fields = ["id", "created_at"]

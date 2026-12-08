@@ -84,6 +84,7 @@
                     <option value="">All</option>
                     <option value="today">Today</option>
                     <option value="upcoming">Upcoming</option>
+                    <option value="active">Active (awaiting submission)</option>
                     <option value="completed">Completed</option>
                 </select>
             </div>
@@ -98,7 +99,7 @@
         <div class="crud-search-row">
             <div class="crud-search">
                 <i class="bi bi-search"></i>
-                <input type="text" id="slotSearch" placeholder="Search exam, slot name or date..." autocomplete="off">
+                <input type="text" id="slotSearch" placeholder="Search exam, session or date..." autocomplete="off">
             </div>
             <span class="crud-search-count" id="searchCount">0 records</span>
         </div>
@@ -261,7 +262,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/crud_common.js' %}?v=20261204x"></script>
-<script src="{% static 'js/assignment_rules.js' %}?v=20261204x"></script>
-<script src="{% static 'js/push_candidate.js' %}?v=20261204x"></script>
+<script src="{% static 'js/crud_common.js' %}?v=20261207c"></script>
+<script src="{% static 'js/assignment_rules.js' %}?v=20261207c"></script>
+<script src="{% static 'js/push_candidate.js' %}?v=20261207c"></script>
 {% endblock %}

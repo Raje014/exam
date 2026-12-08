@@ -1,32 +1,35 @@
 from django.contrib import admin
 from .models import *
 
-admin.site.register(District)
 admin.site.register(State)
-admin.site.register(City)
+admin.site.register(District)
+admin.site.register(Center)
 admin.site.register(Venue)
+admin.site.register(Hall)
 admin.site.register(Exam)
 admin.site.register(ExamSlot)
-admin.site.register(Candidate)
 admin.site.register(Invigilator)
+admin.site.register(InvigilatorOTP)
 admin.site.register(InvigilatorAssignment)
+admin.site.register(Candidate)
+admin.site.register(CandidateAllocation)
+admin.site.register(CandidateRelease)
+
 @admin.register(AttendanceVerification)
 class AttendanceVerificationAdmin(admin.ModelAdmin):
     list_display = (
         "id",
-        "candidate",
+        "allocation",
         "invigilator",
-        "venue",
-        "slot",
         "attendance_status",
         "match_status",
         "verified_at",
-        "synced_at",
+        "device_id",
     )
-    list_filter = ("attendance_status", "match_status", "venue", "slot")
+    list_filter = ("attendance_status", "match_status")
     search_fields = (
-        "candidate__name",
-        "candidate__register_number",
+        "allocation__candidate__name",
+        "allocation__candidate__register_number",
         "invigilator__name",
     )
 
@@ -36,10 +39,29 @@ class AttendanceSyncLogAdmin(admin.ModelAdmin):
         "id",
         "invigilator",
         "total_records",
-        "success_count",
-        "failed_count",
+        "synced_records",
+        "failed_records",
         "status",
-        "sync_started_at",
-        "sync_completed_at",
+        "synced_at",
+        "created_at",
     )
-    list_filter = ("status", "sync_started_at")
+    list_filter = ("status", "created_at")
+    search_fields = ("invigilator__name", "device_id")
+
+@admin.register(InvigilatorAttendanceSubmission)
+class InvigilatorAttendanceSubmissionAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "invigilator",
+        "venue",
+        "slot",
+        "is_submitted",
+        "submitted_at",
+        "created_at",
+    )
+    list_filter = ("is_submitted", "venue", "slot")
+    search_fields = (
+        "invigilator__name",
+        "invigilator__phone_number",
+        "venue__venue_name",
+    )

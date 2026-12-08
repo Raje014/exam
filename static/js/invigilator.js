@@ -21,7 +21,7 @@
     const DELETE_LABEL = `<i class="bi bi-trash3"></i> Delete Invigilator`;
 
     const FIELD_MAP = { invigilator_id: "invigilatorCode", name: "invigilatorName", phone_number: "invigilatorPhone" };
-    const MAX_ID_LENGTH = 12;   // Invigilator.invigilator_id max_length
+    const MAX_ID_LENGTH = 30;   // Invigilator.invigilator_id max_length
 
     let invigilators = [];
     let assignments = [];
@@ -612,55 +612,71 @@
     const bulk = Bulk.setup({
         noun: "invigilator",
         templateFile: "invigilator_upload_template.xlsx",
-        columns: [
-            "invigilator_id", "name", "phone_number", "exam", "exam_code",
-            "center", "center_code", "venue_name", "venue_address", "venue_landmark",
-            "venue_phone_number", "date", "session", "slot_timing"
-        ],
-        optionalColumns: ["subject", "venue_pincode", "is_active"],
-        formatHint: "The upload creates/reuses the exam, venue, session slot, invigilator, and assignment. Date: YYYY-MM-DD or DD-MM-YYYY; slot_timing: e.g. 10:00 AM - 12:00 PM; session is free text. Phone becomes the initial password.",
+        // One row = invigilator + where/when they work. The server stores it in
+        // Invigilator, State, District, Center, Venue, Hall, Exam, ExamSlot
+        // and InvigilatorAssignment.
+        columns: ["invigilator_id", "name", "phone_number", ...Bulk.ALLOCATION_COLUMNS],
+        optionalColumns: ["is_active"],
+        formatHint: "Each row creates or reuses State, District, Center, Venue, Hall, Exam and Exam Slot, then creates the Invigilator and the assignment. " +
+            "Date: YYYY-MM-DD or DD-MM-YYYY. Time: 10:00 AM or 14:30. hall_no, venue_code, venue_landmark and venue_phone may be blank. " +
+            "Login: username = invigilator_id (or name), initial password = phone number.",
         sampleRows: [
-            ["INV0001", "Ravi Kumar", "9876543210", "Group 4", "EXAM001", "Chennai", "CEN001", "Govt Higher Secondary School", "Anna Salai, Chennai", "Near bus stand", "0441234567", "2027-01-10", "Morning", "10:00 AM - 12:00 PM", "General Studies", "600002", "Yes"],
-            ["INV0002", "Priya S", "9123456780", "Group 4", "EXAM001", "Chennai", "CEN001", "Govt Higher Secondary School", "Anna Salai, Chennai", "Near bus stand", "0441234567", "2027-01-10", "Morning", "10:00 AM - 12:00 PM", "General Studies", "600002", "Yes"]
+            ["INV0001", "Ravi Kumar", "9876543210", "Tamil Nadu", "Chennai", "CEN001", "Chennai Central", "VEN001", "Government Higher Secondary School", "Anna Salai, Chennai", "Near Bus Stand", "0441234567", "A-12", "EXAM001", "Group 4", "General Studies", "2027-01-10", "Morning", "10:00 AM", "12:00 PM", "Yes"],
+            ["INV0002", "Priya S", "9123456780", "Tamil Nadu", "Chennai", "CEN001", "Chennai Central", "VEN001", "Government Higher Secondary School", "Anna Salai, Chennai", "Near Bus Stand", "0441234567", "", "EXAM001", "Group 4", "General Studies", "2027-01-10", "Morning", "10:00 AM", "12:00 PM", "Yes"]
         ],
         validate(rows) {
             const valid = [];
             const errors = [];
-            const seen = new Map();
+            const seenPhones = new Map();
             const seenIds = new Map();
+            const fileExams = new Map();
 
             rows.forEach(row => {
                 const code = Bulk.text(row.invigilator_id);
                 const name = Bulk.text(row.name);
-                const phone = normalizePhone(row.phone_number);
+                const phone = Bulk.normalizePhone(row.phone_number);
                 const active = Bulk.parseBool(row.is_active, true);
-                const exam = Bulk.text(row.exam);
-                const examCode = Bulk.text(row.exam_code);
-                const center = Bulk.text(row.center);
-                const centerCode = Bulk.text(row.center_code);
-                const venueName = Bulk.text(row.venue_name);
-                const date = Bulk.parseDate(row.date);
-                const problems = [];
 
-                const codeKey = code.toLowerCase();
+                const { payload: allocation, problems } = Bulk.readAllocation(row, {
+                    requireHall: false, exams, fileExams
+                });
+
                 if (!code) problems.push("invigilator ID missing");
                 else if (code.length > MAX_ID_LENGTH) problems.push(`invigilator ID longer than ${MAX_ID_LENGTH} characters`);
                 else if (/\s/.test(code)) problems.push("invigilator ID has spaces");
-                else if (seenIds.has(codeKey)) problems.push(`same ID as row ${seenIds.get(codeKey)}`);
-                if (code && !seenIds.has(codeKey)) seenIds.set(codeKey, row.excelRow);
 
                 if (!name) problems.push("name missing");
-                else if (name.length > 100) problems.push("name longer than 100 characters");
+                else if (name.length > 150) problems.push("name longer than 150 characters");
+
                 if (!Bulk.text(row.phone_number)) problems.push("phone number missing");
                 else if (!/^\d{10}$/.test(phone)) problems.push(`invalid phone "${row.phone_number}"`);
-                else if (seen.has(phone)) problems.push(`same phone as row ${seen.get(phone)}`);
-                if (phone && !seen.has(phone)) seen.set(phone, row.excelRow);
-                if (!exam || !examCode) problems.push("exam name or exam code missing");
-                if (!center || !centerCode) problems.push("center name or center code missing");
-                if (!venueName || !Bulk.text(row.venue_address)) problems.push("venue name or address missing");
-                if (!date) problems.push("invalid or missing date");
-                if (!Bulk.text(row.session)) problems.push("session missing");
-                if (!Bulk.text(row.slot_timing)) problems.push("slot timing missing");
+
+                // The same invigilator may appear on several rows (one per
+                // session/venue), but the ID and phone must always match.
+                const codeKey = code.toLowerCase();
+                if (code && phone) {
+                    const firstPhone = seenIds.get(codeKey);
+                    const firstId = seenPhones.get(phone);
+                    if (firstPhone && firstPhone.phone !== phone) {
+                        problems.push(`ID ${code} has a different phone in row ${firstPhone.row}`);
+                    }
+                    if (firstId && firstId.code !== codeKey) {
+                        problems.push(`phone ${phone} belongs to another ID in row ${firstId.row}`);
+                    }
+                    if (!firstPhone) seenIds.set(codeKey, { phone, row: row.excelRow });
+                    if (!firstId) seenPhones.set(phone, { code: codeKey, row: row.excelRow });
+
+                    const existing = invigilators.find(inv =>
+                        String(inv.invigilator_id).toLowerCase() === codeKey);
+                    if (existing && existing.phone_number !== phone) {
+                        problems.push(`ID ${code} is already registered with a different phone`);
+                    }
+                    const phoneOwner = invigilators.find(inv => inv.phone_number === phone);
+                    if (phoneOwner && String(phoneOwner.invigilator_id).toLowerCase() !== codeKey) {
+                        problems.push(`phone ${phone} is already registered to ${phoneOwner.invigilator_id}`);
+                    }
+                }
+
                 if (active === null) problems.push("is_active must be Yes or No");
 
                 if (problems.length) {
@@ -668,24 +684,12 @@
                 } else {
                     valid.push({
                         excelRow: row.excelRow,
-                        label: `${code} · ${name}`,
+                        label: `${code} · ${name} · ${allocation.session}`,
                         payload: {
+                            ...allocation,
                             invigilator_id: code,
                             name,
                             phone_number: phone,
-                            exam,
-                            exam_code: examCode,
-                            subject: Bulk.text(row.subject),
-                            center,
-                            center_code: centerCode,
-                            venue_name: venueName,
-                            venue_address: Bulk.text(row.venue_address),
-                            venue_landmark: Bulk.text(row.venue_landmark),
-                            venue_phone_number: Bulk.text(row.venue_phone_number),
-                            venue_pincode: Bulk.text(row.venue_pincode),
-                            date,
-                            session: Bulk.text(row.session),
-                            slot_timing: Bulk.text(row.slot_timing),
                             is_active: active
                         }
                     });

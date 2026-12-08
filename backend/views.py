@@ -1,163 +1,307 @@
-from rest_framework import viewsets, status
-from rest_framework.decorators import api_view, permission_classes, authentication_classes, action
-from rest_framework.permissions import AllowAny, IsAuthenticated
-from rest_framework.response import Response
-from rest_framework.views import APIView
-from django.contrib.auth import authenticate, login, logout
-from django.db.models import Q
-from django.db import IntegrityError, transaction
-from django.utils import timezone
-from django.conf import settings
-from datetime import date, datetime, timedelta
-from django.shortcuts import render
-from django.utils.text import slugify
 import re
-import secrets
-import jwt
-from .authentication import *
+from datetime import date, datetime
+
+from django.db import IntegrityError, transaction
+from django.utils.text import slugify
+from rest_framework import serializers, status, viewsets
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
 from .models import *
 from .serializers import *
 
+
+def _flag(value):
+    return str(value).strip().lower() in {"1", "true", "yes", "y"}
+
+
+# =========================================================
 # EXAM
+# =========================================================
+
 class ExamViewSet(viewsets.ModelViewSet):
     queryset = Exam.objects.all().order_by("-id")
     serializer_class = ExamSerializer
 
 
-# EXAM SLOT
 class ExamSlotViewSet(viewsets.ModelViewSet):
     serializer_class = ExamSlotSerializer
 
     def get_queryset(self):
-        queryset = ExamSlot.objects.select_related("exam").all().order_by("date", "start_time")
+        queryset = ExamSlot.objects.select_related("exam").order_by(
+            "exam__exam_date", "start_time"
+        )
+        params = self.request.query_params
 
-        exam_id = self.request.query_params.get("exam_id")
-        selected_date = self.request.query_params.get("date")
-
-        if exam_id:
-            queryset = queryset.filter(exam_id=exam_id)
-
-        if selected_date:
-            queryset = queryset.filter(date=selected_date)
+        if params.get("exam_id"):
+            queryset = queryset.filter(exam_id=params["exam_id"])
+        if params.get("date"):
+            queryset = queryset.filter(exam__exam_date=params["date"])
+        if params.get("is_active") is not None:
+            queryset = queryset.filter(is_active=_flag(params["is_active"]))
 
         return queryset
 
 
-# STATE
+# =========================================================
+# LOCATION: STATE -> DISTRICT -> CENTER -> VENUE -> HALL
+# =========================================================
+
 class StateViewSet(viewsets.ModelViewSet):
-    queryset = State.objects.all().order_by("name")
+    queryset = State.objects.all().order_by("state_name")
     serializer_class = StateSerializer
 
 
-# DISTRICT
 class DistrictViewSet(viewsets.ModelViewSet):
     serializer_class = DistrictSerializer
 
     def get_queryset(self):
-        queryset = District.objects.select_related("state").all().order_by("name")
-
+        queryset = District.objects.select_related("state").order_by("district_name")
         state_id = self.request.query_params.get("state_id")
-
         if state_id:
             queryset = queryset.filter(state_id=state_id)
-
         return queryset
 
 
-# CITY
-class CityViewSet(viewsets.ModelViewSet):
-    serializer_class = CitySerializer
+class CenterViewSet(viewsets.ModelViewSet):
+    serializer_class = CenterSerializer
 
     def get_queryset(self):
-        queryset = City.objects.select_related(
-            "district",
-            "district__state"
-        ).all().order_by("name")
+        queryset = Center.objects.select_related(
+            "district", "district__state"
+        ).order_by("center_name")
+        params = self.request.query_params
 
-        district_id = self.request.query_params.get("district_id")
-        state_id = self.request.query_params.get("state_id")
-
-        if district_id:
-            queryset = queryset.filter(district_id=district_id)
-
-        if state_id:
-            queryset = queryset.filter(district__state_id=state_id)
+        if params.get("district_id"):
+            queryset = queryset.filter(district_id=params["district_id"])
+        if params.get("state_id"):
+            queryset = queryset.filter(district__state_id=params["state_id"])
 
         return queryset
 
 
-# VENUE
 class VenueViewSet(viewsets.ModelViewSet):
     serializer_class = VenueSerializer
 
     def get_queryset(self):
         queryset = Venue.objects.select_related(
-            "city",
-            "city__district",
-            "city__district__state"
-        ).all().order_by("-id")
+            "center", "center__district", "center__district__state"
+        ).order_by("-id")
+        params = self.request.query_params
 
-        city_id = self.request.query_params.get("city_id")
-        district_id = self.request.query_params.get("district_id")
-        state_id = self.request.query_params.get("state_id")
-
-        if city_id:
-            queryset = queryset.filter(city_id=city_id)
-
-        if district_id:
-            queryset = queryset.filter(city__district_id=district_id)
-
-        if state_id:
-            queryset = queryset.filter(city__district__state_id=state_id)
+        if params.get("center_id"):
+            queryset = queryset.filter(center_id=params["center_id"])
+        if params.get("district_id"):
+            queryset = queryset.filter(center__district_id=params["district_id"])
+        if params.get("state_id"):
+            queryset = queryset.filter(center__district__state_id=params["state_id"])
 
         return queryset
 
 
-# CANDIDATE
-class CandidateViewSet(viewsets.ModelViewSet):
-    queryset = Candidate.objects.select_related(
-        "exam",
-        "venue",
-        "venue__city",
-        "venue__city__district",
-        "venue__city__district__state",
-        "slot"
-    ).all().order_by("-id")
+class HallViewSet(viewsets.ModelViewSet):
+    serializer_class = HallSerializer
 
+    def get_queryset(self):
+        queryset = Hall.objects.select_related("venue").order_by("venue_id", "hall_no")
+        venue_id = self.request.query_params.get("venue_id")
+        if venue_id:
+            queryset = queryset.filter(venue_id=venue_id)
+        return queryset
+
+
+# =========================================================
+# CANDIDATE
+# =========================================================
+
+class CandidateViewSet(viewsets.ModelViewSet):
     serializer_class = CandidateSerializer
 
     def get_queryset(self):
-        queryset = super().get_queryset()
+        queryset = Candidate.objects.select_related("exam").order_by("-id")
+        params = self.request.query_params
 
-        exam_id = self.request.query_params.get("exam_id")
-        venue_id = self.request.query_params.get("venue_id")
-        slot_id = self.request.query_params.get("slot_id")
-        city_id = self.request.query_params.get("city_id")
-        district_id = self.request.query_params.get("district_id")
-        state_id = self.request.query_params.get("state_id")
-
-        if exam_id:
-            queryset = queryset.filter(exam_id=exam_id)
-
-        if venue_id:
-            queryset = queryset.filter(venue_id=venue_id)
-
-        if slot_id:
-            queryset = queryset.filter(slot_id=slot_id)
-
-        if city_id:
-            queryset = queryset.filter(venue__city_id=city_id)
-
-        if district_id:
-            queryset = queryset.filter(venue__city__district_id=district_id)
-
-        if state_id:
+        if params.get("exam_id"):
+            queryset = queryset.filter(exam_id=params["exam_id"])
+        if params.get("slot_id"):
+            queryset = queryset.filter(allocations__slot_id=params["slot_id"])
+        if params.get("venue_id"):
+            queryset = queryset.filter(allocations__venue_id=params["venue_id"])
+        if params.get("hall_id"):
+            queryset = queryset.filter(allocations__hall_id=params["hall_id"])
+        if params.get("center_id"):
+            queryset = queryset.filter(allocations__venue__center_id=params["center_id"])
+        if params.get("district_id"):
             queryset = queryset.filter(
-                venue__city__district__state_id=state_id
+                allocations__venue__center__district_id=params["district_id"]
             )
+        if params.get("state_id"):
+            queryset = queryset.filter(
+                allocations__venue__center__district__state_id=params["state_id"]
+            )
+
+        return queryset.distinct()
+
+    def destroy(self, request, *args, **kwargs):
+        candidate = self.get_object()
+
+        if AttendanceVerification.objects.filter(allocation__candidate=candidate).exists():
+            return Response(
+                {"detail": "Attendance is already marked for this candidate, so it cannot be deleted."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        with transaction.atomic():
+            CandidateAllocation.objects.filter(candidate=candidate).delete()
+            candidate.delete()
+
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class CandidateAllocationViewSet(viewsets.ModelViewSet):
+    serializer_class = CandidateAllocationSerializer
+
+    def get_queryset(self):
+        queryset = CandidateAllocation.objects.select_related(
+            "candidate", "slot", "slot__exam", "venue", "hall"
+        ).order_by("-id")
+        params = self.request.query_params
+
+        for param, field in (
+            ("candidate_id", "candidate_id"),
+            ("exam_id", "slot__exam_id"),
+            ("slot_id", "slot_id"),
+            ("venue_id", "venue_id"),
+            ("hall_id", "hall_id"),
+        ):
+            if params.get(param):
+                queryset = queryset.filter(**{field: params[param]})
+
+        if params.get("is_active") is not None:
+            queryset = queryset.filter(is_active=_flag(params["is_active"]))
 
         return queryset
 
+
+# =========================================================
+# ATTENDANCE-RELATED RECORDS
+# =========================================================
+
+class AttendanceVerificationViewSet(viewsets.ModelViewSet):
+    serializer_class = AttendanceVerificationSerializer
+
+    def get_queryset(self):
+        return AttendanceVerification.objects.select_related(
+            "allocation", "allocation__candidate", "invigilator"
+        ).order_by("-created_at")
+
+
+class AttendanceSyncLogViewSet(viewsets.ModelViewSet):
+    serializer_class = AttendanceSyncLogSerializer
+
+    def get_queryset(self):
+        queryset = AttendanceSyncLog.objects.select_related("invigilator").order_by("-created_at")
+        invigilator_id = self.request.query_params.get("invigilator_id")
+        if invigilator_id:
+            queryset = queryset.filter(invigilator_id=invigilator_id)
+        return queryset
+
+
+class InvigilatorAttendanceSubmissionViewSet(viewsets.ModelViewSet):
+    serializer_class = InvigilatorAttendanceSubmissionSerializer
+
+    def get_queryset(self):
+        queryset = InvigilatorAttendanceSubmission.objects.select_related(
+            "invigilator", "venue", "slot"
+        ).order_by("-created_at")
+        params = self.request.query_params
+
+        for param in ("invigilator_id", "venue_id", "slot_id"):
+            if params.get(param):
+                queryset = queryset.filter(**{param: params[param]})
+
+        return queryset
+
+
+# GET /api/attendance/ : attendance records for the website
+@api_view(["GET"])
+@authentication_classes([SessionAuthentication])
+@permission_classes([IsAuthenticated])
+def attendance_list(request):
+    queryset = AttendanceVerification.objects.select_related(
+        "allocation",
+        "allocation__candidate",
+        "allocation__slot",
+        "allocation__slot__exam",
+        "allocation__venue",
+        "allocation__hall",
+        "invigilator",
+    ).order_by("-verified_at")
+    params = request.query_params
+
+    if params.get("exam_id"):
+        queryset = queryset.filter(allocation__slot__exam_id=params["exam_id"])
+    if params.get("slot_id"):
+        queryset = queryset.filter(allocation__slot_id=params["slot_id"])
+    if params.get("venue_id"):
+        queryset = queryset.filter(allocation__venue_id=params["venue_id"])
+    if params.get("hall_id"):
+        queryset = queryset.filter(allocation__hall_id=params["hall_id"])
+    if params.get("attendance_status"):
+        queryset = queryset.filter(attendance_status=params["attendance_status"].upper())
+    if params.get("match_status"):
+        queryset = queryset.filter(match_status=params["match_status"].upper())
+
+    results = []
+    for record in queryset:
+        allocation = record.allocation
+        candidate = allocation.candidate
+        slot = allocation.slot
+        results.append({
+            "id": record.id,
+            "allocation_id": allocation.id,
+            "register_number": candidate.register_number,
+            "candidate_name": candidate.name,
+            "exam_name": slot.exam.exam_name,
+            "session": slot.session,
+            "slot_name": slot.session,
+            "slot_date": slot.exam.exam_date,
+            "venue_name": allocation.venue.venue_name,
+            "hall_no": allocation.hall.hall_no,
+            "device_id": record.device_id,
+            "invigilator_name": record.invigilator.name,
+            "invigilator_id": record.invigilator.invigilator_id,
+            "attendance_status": record.attendance_status,
+            "match_status": record.match_status,
+            "verified_at": record.verified_at,
+            "synced_at": record.updated_at,
+        })
+
+    return Response({"count": len(results), "results": results})
+
+
+# GET /api/candidate-releases/ : release status of every exam slot
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def candidate_release_list(request):
+    return Response([
+        {
+            "exam": r["exam_id"],
+            "slot": r["slot_id"],
+            "is_released": r["is_released"],
+            "released_at": r["released_at"],
+        }
+        for r in CandidateRelease.objects.values(
+            "exam_id", "slot_id", "is_released", "released_at"
+        )
+    ])
+
+
+# =========================================================
+# BULK UPLOAD (one Excel row per request)
+# =========================================================
 
 def _bulk_text(data, field):
     return str(data.get(field) or "").strip()
@@ -171,139 +315,297 @@ def _bulk_required(data, fields):
         )
 
 
-def _bulk_time(value):
+def _bulk_time(value, field="slot_timing"):
     value = value.strip().upper().replace(".", "")
     for time_format in ("%I:%M %p", "%I %p", "%I:%M%p", "%I%p", "%H:%M", "%H:%M:%S"):
         try:
             return datetime.strptime(value, time_format).time()
         except ValueError:
             continue
-    raise serializers.ValidationError({"slot_timing": f"Invalid time: {value}"})
+    raise serializers.ValidationError({field: f"Invalid time: {value}"})
 
 
-def _bulk_slot_times(value):
-    match = re.fullmatch(r"\s*(.+?)\s*(?:-|–|—|\bTO\b)\s*(.+?)\s*", value, re.IGNORECASE)
-    if not match:
-        raise serializers.ValidationError({
-            "slot_timing": "Use a time range such as 10:00 AM - 12:00 PM."
-        })
-    start_time = _bulk_time(match.group(1))
-    end_time = _bulk_time(match.group(2))
+def _bulk_slot_times(data):
+    """Read start/end time from start_time + end_time, or from a slot_timing range."""
+    if _bulk_text(data, "start_time") and _bulk_text(data, "end_time"):
+        start_time = _bulk_time(_bulk_text(data, "start_time"), "start_time")
+        end_time = _bulk_time(_bulk_text(data, "end_time"), "end_time")
+    else:
+        timing = _bulk_text(data, "slot_timing")
+        match = re.fullmatch(
+            r"\s*(.+?)\s*(?:-|–|—|\bTO\b)\s*(.+?)\s*", timing, re.IGNORECASE
+        )
+        if not match:
+            raise serializers.ValidationError({
+                "slot_timing": "Use start_time/end_time, or a range such as 10:00 AM - 12:00 PM."
+            })
+        start_time = _bulk_time(match.group(1))
+        end_time = _bulk_time(match.group(2))
+
     if end_time <= start_time:
-        raise serializers.ValidationError({
-            "slot_timing": "The end time must be after the start time."
-        })
+        raise serializers.ValidationError({"end_time": "The end time must be after the start time."})
     return start_time, end_time
 
 
-def _bulk_allocation(data, require_pincode=False):
-    _bulk_required(data, [
-        "exam", "exam_code", "center", "center_code", "venue_name",
-        "venue_address", "date", "session", "slot_timing",
-    ])
-    if require_pincode:
-        _bulk_required(data, ["venue_pincode"])
+def _bulk_date(value):
+    for date_format in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(value, date_format).date()
+        except ValueError:
+            continue
+    raise serializers.ValidationError({"exam_date": "Use a valid YYYY-MM-DD date."})
 
-    try:
-        exam_date = date.fromisoformat(_bulk_text(data, "date"))
-    except ValueError:
-        raise serializers.ValidationError({"date": "Use a valid YYYY-MM-DD date."})
 
-    exam_name = _bulk_text(data, "exam")
+def _unique_code(model, field, base, max_length=50):
+    base = (base or "CODE")[:max_length]
+    code, suffix = base, 2
+    while model.objects.filter(**{field: code}).exists():
+        suffix_text = f"-{suffix}"
+        code = f"{base[:max_length - len(suffix_text)]}{suffix_text}"
+        suffix += 1
+    return code
+
+
+def _bulk_exam(data):
     exam_code = _bulk_text(data, "exam_code")
-    if len(exam_name) > 200 or len(exam_code) > 20:
-        raise serializers.ValidationError({"exam": "Exam name or code is too long."})
-
+    exam_name = _bulk_text(data, "exam_name") or _bulk_text(data, "exam")
     subject = _bulk_text(data, "subject")
-    if len(subject) > 200:
-        raise serializers.ValidationError({"subject": "Subject must be 200 characters or fewer."})
+    exam_date = _bulk_date(_bulk_text(data, "exam_date") or _bulk_text(data, "date"))
+
+    if not exam_code or not exam_name:
+        raise serializers.ValidationError({"exam_code": "Exam code and exam name are required."})
+    if len(exam_name) > 200 or len(exam_code) > 20 or len(subject) > 200:
+        raise serializers.ValidationError({"exam": "Exam name, code, or subject is too long."})
+
     exam = Exam.objects.filter(exam_code=exam_code).first()
     if exam:
         if exam.exam_name != exam_name:
             raise serializers.ValidationError({
                 "exam_code": "This exam code is already used by another exam."
             })
-        if Exam.objects.filter(exam_name=exam_name).exclude(pk=exam.pk).exists():
+        if exam.exam_date != exam_date:
             raise serializers.ValidationError({
-                "exam": "This exam name is already linked to another exam code."
+                "exam_date": f"Exam {exam_code} is already scheduled on {exam.exam_date}."
             })
-        exam.from_date = min(exam.from_date, exam_date)
-        exam.to_date = max(exam.to_date, exam_date)
-        if subject:
+        if subject and exam.subject != subject:
             exam.subject = subject
-        exam.save()
-    else:
-        if Exam.objects.filter(exam_name=exam_name).exists():
-            raise serializers.ValidationError({
-                "exam": "This exam name is already linked to another exam code."
-            })
-        exam = Exam.objects.create(
-            exam_code=exam_code,
-            exam_name=exam_name,
-            subject=subject,
-            from_date=exam_date,
-            to_date=exam_date,
-        )
+            exam.save(update_fields=["subject"])
+        return exam
 
+    if Exam.objects.filter(exam_name=exam_name).exists():
+        raise serializers.ValidationError({
+            "exam_name": "This exam name is already linked to another exam code."
+        })
+    return Exam.objects.create(
+        exam_code=exam_code,
+        exam_name=exam_name,
+        subject=subject,
+        exam_date=exam_date,
+    )
+
+
+def _bulk_center(data):
     center_code = _bulk_text(data, "center_code")
+    center_name = _bulk_text(data, "center_name") or _bulk_text(data, "center")
+    if not center_code:
+        raise serializers.ValidationError({"center_code": "This field is required."})
+    if len(center_code) > 50 or len(center_name) > 200:
+        raise serializers.ValidationError({"center_code": "Center name or code is too long."})
+
+    center = Center.objects.filter(center_code__iexact=center_code).first()
+    if center:
+        return center
+
+    state_name = _bulk_text(data, "state_name")
+    district_name = _bulk_text(data, "district_name")
+    if not (state_name and district_name and center_name):
+        raise serializers.ValidationError({
+            "center_code": (
+                f"Center {center_code} does not exist. Create it first, "
+                "or include state_name, district_name and center_name in the row."
+            )
+        })
+
+    state = State.objects.filter(state_name__iexact=state_name).first() \
+        or State.objects.create(state_name=state_name)
+    district = District.objects.filter(
+        state=state, district_name__iexact=district_name
+    ).first() or District.objects.create(state=state, district_name=district_name)
+
+    return Center.objects.create(
+        district=district,
+        center_code=center_code,
+        center_name=center_name,
+    )
+
+
+def _bulk_venue(data, center):
+    venue_code = _bulk_text(data, "venue_code")
     venue_name = _bulk_text(data, "venue_name")
-    venue = Venue.objects.filter(
-        center_code__iexact=center_code,
-        venue_name__iexact=venue_name,
-    ).first()
-    venue_values = {
-        "center": _bulk_text(data, "center"),
-        "center_code": center_code,
-        "venue_name": venue_name,
-        "address": _bulk_text(data, "venue_address"),
-        "landmark": _bulk_text(data, "venue_landmark"),
-        "phone_number": _bulk_text(data, "venue_phone_number"),
-        "pincode": _bulk_text(data, "venue_pincode"),
+    if not venue_name and not venue_code:
+        raise serializers.ValidationError({"venue_name": "This field is required."})
+
+    values = {
+        "venue_address": _bulk_text(data, "venue_address"),
+        "venue_landmark": _bulk_text(data, "venue_landmark"),
+        "venue_phone": re.sub(r"\D", "", _bulk_text(data, "venue_phone")
+                              or _bulk_text(data, "venue_phone_number")),
     }
-    if len(venue_name) > 200 or len(center_code) > 50 or len(venue_values["center"]) > 200:
-        raise serializers.ValidationError({"venue_name": "Venue name, center, or center code is too long."})
-    if len(venue_values["landmark"]) > 250:
-        raise serializers.ValidationError({"venue_landmark": "Landmark must be 250 characters or fewer."})
-    if venue_values["pincode"] and (
-        len(venue_values["pincode"]) > 10 or not venue_values["pincode"].isdigit()
-    ):
-        raise serializers.ValidationError({"venue_pincode": "Enter a valid numeric pincode."})
-    if venue_values["phone_number"] and len(venue_values["phone_number"]) > 15:
-        raise serializers.ValidationError({"venue_phone_number": "Phone number is too long."})
+    if len(venue_name) > 200 or len(venue_code) > 50 or len(values["venue_landmark"]) > 200:
+        raise serializers.ValidationError({"venue_name": "Venue name, code, or landmark is too long."})
+    if values["venue_phone"] and len(values["venue_phone"]) != 10:
+        raise serializers.ValidationError({"venue_phone": "Venue phone must contain exactly 10 digits."})
+
+    if venue_code:
+        venue = Venue.objects.filter(venue_code__iexact=venue_code).first()
+    else:
+        venue = Venue.objects.filter(center=center, venue_name__iexact=venue_name).first()
 
     if venue:
-        for field, value in venue_values.items():
-            if field in {"landmark", "phone_number", "pincode"} and not value:
-                continue
-            setattr(venue, field, value)
-        venue.save()
-    else:
-        base_code = f"{center_code}-{slugify(venue_name)}".strip("-") or center_code
-        base_code = base_code[:50]
-        venue_code = base_code
-        suffix = 2
-        while Venue.objects.filter(venue_code=venue_code).exists():
-            suffix_text = f"-{suffix}"
-            venue_code = f"{base_code[:50 - len(suffix_text)]}{suffix_text}"
-            suffix += 1
-        venue = Venue.objects.create(venue_code=venue_code, city=None, **venue_values)
+        if venue.center_id != center.id:
+            raise serializers.ValidationError({
+                "venue_code": "This venue belongs to a different center."
+            })
+        changed = [f for f, v in values.items() if v and getattr(venue, f) != v]
+        for field in changed:
+            setattr(venue, field, values[field])
+        if changed:
+            venue.save(update_fields=changed)
+        return venue
 
+    if not venue_code:
+        venue_code = _unique_code(
+            Venue, "venue_code", f"{center.center_code}-{slugify(venue_name)}".strip("-")
+        )
+    return Venue.objects.create(
+        center=center,
+        venue_code=venue_code,
+        venue_name=venue_name or venue_code,
+        **values,
+    )
+
+
+def _bulk_slot(data, exam):
     session = _bulk_text(data, "session")
-    if len(session) > 100:
-        raise serializers.ValidationError({"session": "Session must be 100 characters or fewer."})
-    start_time, end_time = _bulk_slot_times(_bulk_text(data, "slot_timing"))
+    if not session:
+        raise serializers.ValidationError({"session": "This field is required."})
+    if len(session) > 20:
+        raise serializers.ValidationError({"session": "Session must be 20 characters or fewer."})
+
+    start_time, end_time = _bulk_slot_times(data)
     slot, created = ExamSlot.objects.get_or_create(
         exam=exam,
-        date=exam_date,
-        slot_name=session,
+        session=session,
         defaults={"start_time": start_time, "end_time": end_time},
     )
-    if not created and (slot.start_time != start_time or slot.end_time != end_time):
-        slot.start_time = start_time
-        slot.end_time = end_time
-        slot.save()
+    if not created and (slot.start_time, slot.end_time) != (start_time, end_time):
+        slot.start_time, slot.end_time = start_time, end_time
+        slot.save(update_fields=["start_time", "end_time"])
+    return slot
 
-    return exam, venue, slot
+
+def _bulk_invigilator(data, venue, slot):
+    _bulk_required(data, ["invigilator_id", "name", "phone_number"])
+    invigilator_id = _bulk_text(data, "invigilator_id")
+    name = _bulk_text(data, "name")
+
+    phone_number = re.sub(r"\D", "", _bulk_text(data, "phone_number"))
+    if phone_number.startswith("91") and len(phone_number) == 12:
+        phone_number = phone_number[2:]
+    if phone_number.startswith("0") and len(phone_number) == 11:
+        phone_number = phone_number[1:]
+
+    if len(invigilator_id) > 30 or any(char.isspace() for char in invigilator_id):
+        raise serializers.ValidationError({
+            "invigilator_id": "Use at most 30 characters with no spaces."
+        })
+    if len(name) > 150:
+        raise serializers.ValidationError({"name": "Name must be 150 characters or fewer."})
+    if not re.fullmatch(r"\d{10}", phone_number):
+        raise serializers.ValidationError({"phone_number": "Enter a valid 10-digit phone number."})
+
+    invigilator = Invigilator.objects.filter(invigilator_id=invigilator_id).first()
+    if invigilator:
+        if invigilator.phone_number != phone_number:
+            raise serializers.ValidationError({
+                "invigilator_id": "This ID already belongs to a different phone number."
+            })
+        if invigilator.name != name:
+            invigilator.name = name
+            invigilator.save(update_fields=["name", "updated_at"])
+    else:
+        if Invigilator.objects.filter(phone_number=phone_number).exists():
+            raise serializers.ValidationError({
+                "phone_number": "This phone number is already registered to another ID."
+            })
+        active = str(data.get("is_active", "yes")).strip().lower()
+        if active not in {"yes", "y", "true", "1", "no", "n", "false", "0"}:
+            raise serializers.ValidationError({"is_active": "Use Yes or No."})
+        invigilator = Invigilator.objects.create(
+            invigilator_id=invigilator_id,
+            name=name,
+            phone_number=phone_number,
+            is_active=active not in {"no", "n", "false", "0"},
+        )
+
+    hall = None
+    hall_no = _bulk_text(data, "hall_no")
+    if hall_no:
+        hall, _ = Hall.objects.get_or_create(venue=venue, hall_no=hall_no)
+
+    assignment, _ = InvigilatorAssignment.objects.get_or_create(
+        invigilator=invigilator,
+        venue=venue,
+        slot=slot,
+        hall=hall,
+    )
+    return Response({
+        "id": invigilator.id,
+        "assignment_id": assignment.id,
+        "message": "Invigilator and exam assignment uploaded.",
+    }, status=status.HTTP_201_CREATED)
+
+
+def _bulk_candidate(data, exam, venue, slot):
+    _bulk_required(data, ["register_number", "name", "hall_no"])
+    register_number = _bulk_text(data, "register_number")
+    application_number = _bulk_text(data, "application_number")
+    name = _bulk_text(data, "name")
+    father_name = _bulk_text(data, "father_name")
+    hall_no = _bulk_text(data, "hall_no")
+
+    if len(name) > 150 or len(register_number) > 50 or len(application_number) > 50:
+        raise serializers.ValidationError({
+            "register_number": "Candidate name, application number, or register number is too long."
+        })
+    if len(father_name) > 150 or len(hall_no) > 50:
+        raise serializers.ValidationError({"father_name": "Father name or hall number is too long."})
+
+    if Candidate.objects.filter(exam=exam, register_number__iexact=register_number).exists():
+        raise serializers.ValidationError({
+            "register_number": "This register number is already used for this exam."
+        })
+
+    hall, _ = Hall.objects.get_or_create(venue=venue, hall_no=hall_no)
+    candidate = Candidate.objects.create(
+        exam=exam,
+        register_number=register_number,
+        application_number=application_number,
+        name=name,
+        father_name=father_name,
+        address=_bulk_text(data, "address"),
+    )
+    allocation = CandidateAllocation.objects.create(
+        candidate=candidate,
+        slot=slot,
+        venue=venue,
+        hall=hall,
+    )
+    return Response({
+        "id": candidate.id,
+        "allocation_id": allocation.id,
+        "message": "Candidate uploaded.",
+    }, status=status.HTTP_201_CREATED)
 
 
 @api_view(["POST"])
@@ -313,113 +615,24 @@ def bulk_upload_record(request, record_type):
 
     data = request.data
     if not isinstance(data, dict):
-        return Response({"detail": "Each upload must contain one Excel row."}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {"detail": "Each upload must contain one Excel row."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     try:
         with transaction.atomic():
-            exam, venue, slot = _bulk_allocation(
-                data,
-                require_pincode=(record_type == "candidates"),
-            )
+            exam = _bulk_exam(data)
+            center = _bulk_center(data)
+            venue = _bulk_venue(data, center)
+            slot = _bulk_slot(data, exam)
 
             if record_type == "invigilators":
-                _bulk_required(data, ["invigilator_id", "name", "phone_number"])
-                invigilator_id = _bulk_text(data, "invigilator_id")
-                name = _bulk_text(data, "name")
-                phone_number = re.sub(r"\D", "", _bulk_text(data, "phone_number"))
-                if phone_number.startswith("91") and len(phone_number) == 12:
-                    phone_number = phone_number[2:]
-                if phone_number.startswith("0") and len(phone_number) == 11:
-                    phone_number = phone_number[1:]
-                if len(invigilator_id) > 12 or any(char.isspace() for char in invigilator_id):
-                    raise serializers.ValidationError({
-                        "invigilator_id": "Use at most 12 characters with no spaces."
-                    })
-                if len(name) > 100:
-                    raise serializers.ValidationError({
-                        "name": "Name must be 100 characters or fewer."
-                    })
-                if not re.fullmatch(r"\d{10}", phone_number):
-                    raise serializers.ValidationError({
-                        "phone_number": "Enter a valid 10-digit phone number."
-                    })
+                return _bulk_invigilator(data, venue, slot)
+            return _bulk_candidate(data, exam, venue, slot)
 
-                invigilator = Invigilator.objects.filter(invigilator_id=invigilator_id).first()
-                if invigilator:
-                    if invigilator.phone_number != phone_number:
-                        raise serializers.ValidationError({
-                            "invigilator_id": "This ID already belongs to a different phone number."
-                        })
-                    invigilator.name = name
-                    invigilator.save(update_fields=["name"])
-                else:
-                    if Invigilator.objects.filter(phone_number=phone_number).exists():
-                        raise serializers.ValidationError({
-                            "phone_number": "This phone number is already registered to another ID."
-                        })
-                    active = str(data.get("is_active", "yes")).strip().lower()
-                    if active not in {"yes", "y", "true", "1", "no", "n", "false", "0"}:
-                        raise serializers.ValidationError({
-                            "is_active": "Use Yes or No."
-                        })
-                    is_active = active not in {"no", "n", "false", "0"}
-                    invigilator = Invigilator(
-                        invigilator_id=invigilator_id,
-                        name=name,
-                        phone_number=phone_number,
-                        password="",
-                        is_active=is_active,
-                    )
-                    invigilator.save()
-
-                assignment, _ = InvigilatorAssignment.objects.get_or_create(
-                    invigilator=invigilator,
-                    venue=venue,
-                    slot=slot,
-                )
-                return Response({
-                    "id": invigilator.id,
-                    "assignment_id": assignment.id,
-                    "message": "Invigilator and exam assignment uploaded.",
-                }, status=status.HTTP_201_CREATED)
-
-            _bulk_required(data, [
-                "name", "father_name", "application_number", "register_number",
-                "address", "center", "center_code", "hall_no", "subject",
-            ])
-            register_number = _bulk_text(data, "register_number")
-            application_number = _bulk_text(data, "application_number")
-            name = _bulk_text(data, "name")
-            if len(name) > 150 or len(register_number) > 50 or len(application_number) > 50:
-                raise serializers.ValidationError({
-                    "register_number": "Candidate name, application number, or register number is too long."
-                })
-            if len(_bulk_text(data, "father_name")) > 150 or len(_bulk_text(data, "hall_no")) > 50:
-                raise serializers.ValidationError({
-                    "father_name": "Father name or hall number is too long."
-                })
-            if Candidate.objects.filter(exam=exam, register_number__iexact=register_number).exists():
-                raise serializers.ValidationError({
-                    "register_number": "This register number is already used for this exam."
-                })
-            candidate = Candidate.objects.create(
-                name=name,
-                father_name=_bulk_text(data, "father_name"),
-                application_number=application_number,
-                register_number=register_number,
-                address=_bulk_text(data, "address"),
-                hall_no=_bulk_text(data, "hall_no"),
-                age=None,
-                gender="",
-                post="",
-                exam=exam,
-                venue=venue,
-                slot=slot,
-            )
-            return Response({
-                "id": candidate.id,
-                "message": "Candidate uploaded.",
-            }, status=status.HTTP_201_CREATED)
+    except serializers.ValidationError as error:
+        return Response(error.detail, status=status.HTTP_400_BAD_REQUEST)
     except IntegrityError:
         return Response(
             {"detail": "A record with the same unique ID, phone, exam, or register number already exists."},

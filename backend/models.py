@@ -1,332 +1,726 @@
-from django.db import models
-import uuid
-from django.utils import timezone
-from django.core.exceptions import ValidationError
-import os
-import re
-from django.utils.text import slugify
-from django.contrib.auth.hashers import make_password, identify_hasher
 
-# exam
-class Exam(models.Model):
-    exam_code = models.CharField(max_length=20, unique=True)
-    exam_name = models.CharField(max_length=200, unique=True)
-    from_date = models.DateField()
-    to_date = models.DateField()
+import os
+import uuid
+
+from django.db import models
+from django.db.models import Q
+from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
+from django.contrib.auth.hashers import check_password, identify_hasher, make_password
+from django.utils import timezone
+
+
+# =========================================================
+# COMMON VALIDATORS
+# =========================================================
+
+phone_validator = RegexValidator(
+    regex=r"^[0-9]{10}$",
+    message="Phone number must contain exactly 10 digits."
+)
+
+
+# =========================================================
+# LOCATION: STATE -> DISTRICT -> CITY
+# =========================================================
+
+class State(models.Model):
+    state_name = models.CharField(max_length=100, unique=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
-    def clean(self):
-        if self.to_date < self.from_date:
-            raise ValidationError(
-                "To date cannot be earlier than from date."
-            )
-
-    def __str__(self):
-        return self.exam_name
-
-# exam slots
-class ExamSlot(models.Model):
-    exam = models.ForeignKey( Exam, on_delete=models.CASCADE, related_name="slots")
-    date = models.DateField()
-    slot_name = models.CharField( max_length=20)
-    start_time = models.TimeField()
-    end_time = models.TimeField()
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
     class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=["exam", "date", "slot_name"],
-                name="unique_exam_date_slot"
-            )
-        ]
-
-    def clean(self):
-        if self.end_time <= self.start_time:
-            raise ValidationError(
-                "End time must be after start time."
-            )
-
-        if not (self.exam.from_date <= self.date <= self.exam.to_date):
-            raise ValidationError(
-                "Slot date must be within exam dates."
-            )
+        ordering = ["state_name"]
 
     def __str__(self):
-        return f"{self.exam.exam_name} - {self.slot_name}"
+        return self.state_name
 
-class State(models.Model):
-    name = models.CharField(max_length=100, unique=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    def __str__(self):
-        return self.name
 
 class District(models.Model):
-    name = models.CharField(max_length=100)
-    state = models.ForeignKey(State,on_delete=models.PROTECT,related_name="districts")
+    state = models.ForeignKey(
+        State,
+        on_delete=models.PROTECT,
+        related_name="districts"
+    )
+    district_name = models.CharField(max_length=100)
+
+    is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        ordering = ["district_name"]
         constraints = [
             models.UniqueConstraint(
-                fields=["name", "state"],
+                fields=["state", "district_name"],
                 name="unique_district_per_state"
             )
         ]
 
     def __str__(self):
-        return self.name
+        return f"{self.district_name}, {self.state.state_name}"
 
-class City(models.Model):
-    name = models.CharField(max_length=100)
-    district = models.ForeignKey(District, on_delete=models.PROTECT, related_name="cities")
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+# =========================================================
+# CENTER -> VENUE -> HALL
+# =========================================================
 
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=["name", "district"],
-                name="unique_city_per_district"
-            )
-        ]
+class Center(models.Model):
+    district = models.ForeignKey(
+        District,
+        on_delete=models.PROTECT,
+        related_name="centers"
+    )
 
-    def __str__(self):
-        return self.name
-
-# venue
-class Venue(models.Model):
-    venue_code = models.CharField(max_length=50, unique=True)
-    venue_name = models.CharField(max_length=200)
-    city = models.ForeignKey(City, on_delete=models.PROTECT, related_name="venues")
-    address = models.TextField(blank=True, null=True)
+    center_code = models.CharField(max_length=50, unique=True)
+    center_name = models.CharField(max_length=200)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["center_name"]
+
+    def __str__(self):
+        return f"{self.center_code} - {self.center_name}"
+
+
+class Venue(models.Model):
+    center = models.ForeignKey(
+        Center,
+        on_delete=models.PROTECT,
+        related_name="venues"
+    )
+
+    venue_code = models.CharField(max_length=50, unique=True)
+    venue_name = models.CharField(max_length=200)
+
+    venue_address = models.TextField(blank=True)
+    venue_landmark = models.CharField(max_length=200, blank=True)
+    venue_phone = models.CharField(
+        max_length=10,
+        validators=[phone_validator],
+        blank=True
+    )
+
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["venue_name"]
 
     def __str__(self):
         return f"{self.venue_code} - {self.venue_name}"
 
-# invigilator
-# class Invigilator(models.Model):
-#     invigilator_id = models.CharField(max_length=12, unique=True, null=True, blank=True)
-#     name = models.CharField(max_length=100)
-#     phone_number = models.CharField(max_length=10, unique=True)
-#     password = models.CharField(max_length=128)
-#     is_active = models.BooleanField(default=True)
-#     created_at = models.DateTimeField(auto_now_add=True)
 
-#     def save(self, *args, **kwargs):
-#         if not self.invigilator_id:
-#             last = Invigilator.objects.order_by("-id").first()
-#             next_id = 1 if last is None else last.id + 1
-#             self.invigilator_id = f"INV{next_id:04d}"
-
-#         super().save(*args, **kwargs)
-
-#     def __str__(self):
-#         return f"{self.invigilator_id} - {self.name}"
-
-class Invigilator(models.Model):
-    invigilator_id = models.CharField(
-        max_length=12,
-        unique=True,
-        null=True,
-        blank=True
+class Hall(models.Model):
+    venue = models.ForeignKey(
+        Venue,
+        on_delete=models.PROTECT,
+        related_name="halls"
     )
-    name = models.CharField(max_length=100)
-    phone_number = models.CharField(max_length=10, unique=True)
-    password = models.CharField(max_length=128)
+
+    hall_no = models.CharField(max_length=50)
+    # capacity = models.PositiveIntegerField(default=0)
+
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        ordering = ["hall_no"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["venue", "hall_no"],
+                name="unique_hall_per_venue"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.venue.venue_code} - {self.hall_no}"
+
+
+# =========================================================
+# EXAM
+# =========================================================
+
+class Exam(models.Model):
+    exam_code = models.CharField(max_length=20, unique=True)
+    exam_name = models.CharField(max_length=200, unique=True)
+    subject = models.CharField(max_length=200)
+
+    exam_date = models.DateField()
+
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-exam_date", "exam_name"]
+
+    def __str__(self):
+        return f"{self.exam_code} - {self.exam_name} - {self.subject}"
+
+# =========================================================
+# EXAM SLOT
+# =========================================================
+
+class ExamSlot(models.Model):
+
+    exam = models.ForeignKey(
+        Exam,
+        on_delete=models.PROTECT,
+        related_name="slots"
+    )
+
+    session = models.CharField(
+        max_length=20
+    )
+
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+
+    # ACTIVE until the mobile app submits the slot as completed.
+    # Never derived from the date or time.
+    STATUS_ACTIVE = "ACTIVE"
+    STATUS_COMPLETED = "COMPLETED"
+    STATUS_CHOICES = [
+        (STATUS_ACTIVE, "Active"),
+        (STATUS_COMPLETED, "Completed"),
+    ]
+
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default=STATUS_ACTIVE
+    )
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["start_time"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["exam", "session"],
+                name="unique_session_per_exam"
+            )
+        ]
+
+    def submission_progress(self):
+        """
+        (submitted, total) for this slot. total = distinct invigilator+venue
+        pairs with an active assignment; submitted = those that sent
+        COMPLETED from the mobile app.
+        """
+        pairs = set(
+            InvigilatorAssignment.objects.filter(slot=self, is_active=True)
+            .values_list("invigilator_id", "venue_id")
+        )
+        submitted = set(
+            InvigilatorAttendanceSubmission.objects.filter(slot=self, is_submitted=True)
+            .values_list("invigilator_id", "venue_id")
+        )
+        return len(pairs & submitted), len(pairs)
+
+    def refresh_completion(self):
+        """Mark the slot COMPLETED once every assigned invigilator has submitted."""
+        submitted, total = self.submission_progress()
+
+        if total and submitted >= total and self.status != self.STATUS_COMPLETED:
+            self.status = self.STATUS_COMPLETED
+            self.completed_at = timezone.now()
+            self.save(update_fields=["status", "completed_at"])
+
+        return submitted, total
+
+    def clean(self):
+        errors = {}
+
+        if self.start_time and self.end_time:
+            if self.start_time >= self.end_time:
+                errors["end_time"] = (
+                    "End time must be later than start time."
+                )
+
+        if self.exam_id and not self.exam.is_active:
+            errors["exam"] = "Cannot create a slot for an inactive exam."
+
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return (
+            f"{self.exam.exam_code} - "
+            f"{self.session} "
+            f"({self.start_time} - {self.end_time})"
+        )
+
+
+# =========================================================
+# INVIGILATOR
+# =========================================================
+
+class Invigilator(models.Model):
+
+    invigilator_id = models.CharField(
+        max_length=30,
+        unique=True
+    )
+
+    name = models.CharField(max_length=150)
+
+    phone_number = models.CharField(
+        max_length=10,
+        unique=True,
+        validators=[phone_validator]
+    )
+
+    # Mobile app password, stored hashed. The initial password is the
+    # phone number; changing the phone later does not change the password.
+    password = models.CharField(max_length=128, blank=True)
+    must_change_password = models.BooleanField(default=True)
+
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def set_password(self, raw_password):
+        self.password = make_password(raw_password)
+
+    def check_password(self, raw_password):
+        return bool(self.password) and check_password(raw_password, self.password)
+
     def save(self, *args, **kwargs):
-
-        # Generate Invigilator ID
-        # Disabled for now: the invigilator ID is entered manually in the admin form.
-        # Uncomment to auto-generate IDs like INV0001 again.
-        # if not self.invigilator_id:
-        #     last = Invigilator.objects.order_by("-id").first()
-        #     next_id = 1 if last is None else last.id + 1
-        #     self.invigilator_id = f"INV{next_id:04d}"
-
-        # Default initial password = phone number
         if not self.password:
             self.password = self.phone_number
 
-        # Hash password only if it is not already hashed
-        if self.password:
-            try:
-                identify_hasher(self.password)
-            except ValueError:
-                self.password = make_password(self.password)
+        # Hash only if the stored value is not already a hash
+        try:
+            identify_hasher(self.password)
+        except ValueError:
+            self.password = make_password(self.password)
 
         super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.invigilator_id} - {self.name}"
 
-# invigilator otp
+
+# =========================================================
+# INVIGILATOR OTP
+# =========================================================
+
 class InvigilatorOTP(models.Model):
+
     invigilator = models.ForeignKey(
         Invigilator,
         on_delete=models.CASCADE,
-        related_name="otp_records"
+        related_name="otps"
     )
-    phone_number = models.CharField(max_length=15)
+
     otp = models.CharField(max_length=6)
-    verified_at = models.DateTimeField(null=True, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
+
     is_used = models.BooleanField(default=False)
 
-    def __str__(self):
-        return f"{self.phone_number} - OTP"
+    # Wrong OTP entries; the OTP is cancelled after too many
+    attempts = models.PositiveSmallIntegerField(default=0)
 
-# invigilator assignment
+    def is_valid(self):
+        return (
+            not self.is_used
+            and timezone.now() <= self.expires_at
+        )
+
+    def __str__(self):
+        return f"OTP for {self.invigilator.phone_number}"
+
+
+# =========================================================
+# INVIGILATOR ASSIGNMENT
+# =========================================================
+
 class InvigilatorAssignment(models.Model):
-    invigilator = models.ForeignKey( Invigilator, on_delete=models.CASCADE, related_name="assignments")
-    venue = models.ForeignKey( Venue, on_delete=models.PROTECT, related_name="invigilator_assignments")
-    slot = models.ForeignKey( ExamSlot, on_delete=models.CASCADE, related_name="invigilator_assignments")
+
+    invigilator = models.ForeignKey(
+        Invigilator,
+        on_delete=models.PROTECT,
+        related_name="assignments"
+    )
+
+    venue = models.ForeignKey(
+        Venue,
+        on_delete=models.PROTECT,
+        related_name="invigilator_assignments"
+    )
+
+    slot = models.ForeignKey(
+        ExamSlot,
+        on_delete=models.PROTECT,
+        related_name="invigilator_assignments"
+    )
+
+    # Optional: assign an invigilator to a particular hall.
+    # If blank, the assignment applies to the venue for that slot.
+    hall = models.ForeignKey(
+        Hall,
+        on_delete=models.PROTECT,
+        related_name="invigilator_assignments",
+        null=True,
+        blank=True
+    )
+
     assigned_at = models.DateTimeField(auto_now_add=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:
+        ordering = ["-assigned_at"]
         constraints = [
             models.UniqueConstraint(
-                fields=["invigilator", "venue", "slot"],
-                name="unique_invigilator_venue_slot"
+                fields=["invigilator", "venue", "slot", "hall"],
+                name="unique_invigilator_assignment",
+                nulls_distinct=False
             )
         ]
 
     def clean(self):
+        errors = {}
+
         if self.invigilator_id and not self.invigilator.is_active:
-            raise ValidationError("This invigilator is inactive.")
+            errors["invigilator"] = "This invigilator is inactive."
 
         if self.venue_id and not self.venue.is_active:
-            raise ValidationError("This venue is inactive.")
+            errors["venue"] = "This venue is inactive."
 
-        if self.slot_id and self.venue_id:
+        if self.slot_id and not self.slot.is_active:
+            errors["slot"] = "This exam slot is inactive."
+
+        if self.hall_id and self.venue_id:
+            if self.hall.venue_id != self.venue_id:
+                errors["hall"] = "Selected hall does not belong to this venue."
+
+        if self.slot_id and self.slot.exam_id:
             if not self.slot.exam.is_active:
-                raise ValidationError("This exam is inactive.")
+                errors["slot"] = "The exam for this slot is inactive."
+
+        if errors:
+            raise ValidationError(errors)
 
     def __str__(self):
         return (
             f"{self.invigilator.name} - "
-            f"{self.venue.venue_name} - {self.slot.slot_name}"
+            f"{self.venue.venue_code} - "
+            f"{self.slot.session}"
         )
 
-# candidate photo saving format
-def candidate_photo_path(instance, filename):
-    candidate_name = slugify(instance.name).replace("-", "")
-    last_digits = re.sub(r"\D", "", instance.register_number)[-5:]
-    extension = os.path.splitext(filename)[1].lower()
-    if not extension:
-        extension = ".png"
-    return f"candidate_photos/{candidate_name}{last_digits}{extension}"
 
-# candidates
+# =========================================================
+# CANDIDATE
+# =========================================================
+
+def candidate_photo_upload_path(instance, filename):
+    extension = os.path.splitext(filename)[1].lower()
+    safe_register_number = instance.register_number.replace("/", "_")
+
+    return (
+        f"candidate_photos/"
+        f"{instance.exam.exam_code}/"
+        f"{safe_register_number}{extension}"
+    )
+
+
 class Candidate(models.Model):
-    name = models.CharField(max_length=150)
+
+    exam = models.ForeignKey(
+        Exam,
+        on_delete=models.PROTECT,
+        related_name="candidates"
+    )
+
     register_number = models.CharField(max_length=50)
-    age = models.PositiveIntegerField()
-    gender = models.CharField(max_length=20)
-    exam = models.ForeignKey(Exam, on_delete=models.CASCADE, related_name="candidates")
-    post = models.CharField(max_length=150)
-    photo = models.ImageField(upload_to=candidate_photo_path, null=True, blank=True)
-    venue = models.ForeignKey(Venue, on_delete=models.PROTECT, related_name="candidates")
-    slot = models.ForeignKey(ExamSlot, on_delete=models.PROTECT, related_name="candidates")
+
+    application_number = models.CharField(
+        max_length=50,
+        blank=True
+    )
+
+    name = models.CharField(max_length=150)
+    father_name = models.CharField(max_length=150, blank=True)
+
+    address = models.TextField(blank=True)
+
+    photo = models.ImageField(
+        upload_to=candidate_photo_upload_path,
+        null=True,
+        blank=True
+    )
+
+    is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        ordering = ["register_number"]
         constraints = [
-            models.UniqueConstraint(fields=["exam", "register_number"], name="unique_exam_candidate_register")
+            models.UniqueConstraint(
+                fields=["exam", "register_number"],
+                name="unique_candidate_register_per_exam"
+            )
         ]
+
+    def clean(self):
+        errors = {}
+
+        if self.exam_id and not self.exam.is_active:
+            errors["exam"] = "Cannot add a candidate to an inactive exam."
+
+        if errors:
+            raise ValidationError(errors)
 
     def __str__(self):
         return f"{self.register_number} - {self.name}"
 
-# candidate push request
+
+# =========================================================
+# CANDIDATE ALLOCATION
+# =========================================================
+
+class CandidateAllocation(models.Model):
+
+    candidate = models.ForeignKey(
+        Candidate,
+        on_delete=models.PROTECT,
+        related_name="allocations"
+    )
+
+    slot = models.ForeignKey(
+        ExamSlot,
+        on_delete=models.PROTECT,
+        related_name="candidate_allocations"
+    )
+
+    venue = models.ForeignKey(
+        Venue,
+        on_delete=models.PROTECT,
+        related_name="candidate_allocations"
+    )
+
+    hall = models.ForeignKey(
+        Hall,
+        on_delete=models.PROTECT,
+        related_name="candidate_allocations"
+    )
+
+    allocated_at = models.DateTimeField(auto_now_add=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["venue__venue_code", "hall__hall_no"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["candidate", "slot"],
+                name="unique_candidate_allocation_per_slot"
+            )
+        ]
+
+    def clean(self):
+        errors = {}
+
+        if self.candidate_id and self.slot_id:
+            if self.candidate.exam_id != self.slot.exam_id:
+                errors["slot"] = (
+                    "Candidate and slot must belong to the same exam."
+                )
+
+        if self.hall_id and self.venue_id:
+            if self.hall.venue_id != self.venue_id:
+                errors["hall"] = (
+                    "Selected hall does not belong to this venue."
+                )
+
+        if self.venue_id and not self.venue.is_active:
+            errors["venue"] = "Selected venue is inactive."
+
+        if self.hall_id and not self.hall.is_active:
+            errors["hall"] = "Selected hall is inactive."
+
+        if self.slot_id and not self.slot.is_active:
+            errors["slot"] = "Selected slot is inactive."
+
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return (
+            f"{self.candidate.register_number} - "
+            f"{self.venue.venue_code} - "
+            f"{self.hall.hall_no}"
+        )
+
+
+# =========================================================
+# CANDIDATE RELEASE
+# =========================================================
+
 class CandidateRelease(models.Model):
-    exam = models.ForeignKey(Exam,on_delete=models.CASCADE,related_name="candidate_releases")
-    slot = models.ForeignKey(ExamSlot,on_delete=models.CASCADE,related_name="candidate_releases")
+
+    exam = models.ForeignKey(
+        Exam,
+        on_delete=models.PROTECT,
+        related_name="candidate_releases"
+    )
+
+    slot = models.ForeignKey(
+        ExamSlot,
+        on_delete=models.PROTECT,
+        related_name="candidate_releases"
+    )
+
     is_released = models.BooleanField(default=False)
-    released_at = models.DateTimeField(null=True,blank=True)
+
+    released_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
                 fields=["exam", "slot"],
-                name="unique_candidate_release_exam_slot"
+                name="unique_candidate_release_per_exam_slot"
             )
         ]
 
-    def __str__(self):
-        return f"{self.exam.exam_name} - {self.slot.slot_name}"
+    def clean(self):
+        if self.exam_id and self.slot_id:
+            if self.exam_id != self.slot.exam_id:
+                raise ValidationError(
+                    {"slot": "Selected slot does not belong to this exam."}
+                )
 
-# attendence match
+    def __str__(self):
+        return f"{self.exam.exam_code} - {self.slot.session}"
+
+
+# =========================================================
+# ATTENDANCE VERIFICATION
+# =========================================================
+
 class AttendanceVerification(models.Model):
+
     ATTENDANCE_CHOICES = [
-        ("present", "Present"),
-        ("absent", "Absent"),
+        ("PENDING", "Pending"),
+        ("PRESENT", "Present"),
+        ("ABSENT", "Absent"),
     ]
 
     MATCH_CHOICES = [
-        ("matched", "Matched"),
-        ("pending", "Pending"),
-        ("not_matched", "Not Matched"),
+        ("PENDING", "Pending"),
+        ("MATCHED", "Matched"),
+        ("MISMATCH", "Mismatch"),
     ]
 
-    device_record_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
-    candidate = models.ForeignKey(Candidate, on_delete=models.CASCADE, related_name="attendance_records")
-    invigilator = models.ForeignKey(Invigilator, on_delete=models.PROTECT, related_name="attendance_records")
-    venue = models.ForeignKey(Venue, on_delete=models.PROTECT, related_name="attendance_records")
-    slot = models.ForeignKey(ExamSlot, on_delete=models.PROTECT, related_name="attendance_records")
-    attendance_status = models.CharField(max_length=20, choices=ATTENDANCE_CHOICES)
-    match_status = models.CharField(max_length=20, choices=MATCH_CHOICES, default="pending")
-    verified_at = models.DateTimeField()
-    synced_at = models.DateTimeField(null=True, blank=True)
-    device_id = models.CharField(max_length=150, blank=True, null=True)
+    allocation = models.OneToOneField(
+        CandidateAllocation,
+        on_delete=models.PROTECT,
+        related_name="attendance"
+    )
+
+    invigilator = models.ForeignKey(
+        Invigilator,
+        on_delete=models.PROTECT,
+        related_name="attendance_verifications"
+    )
+
+    attendance_status = models.CharField(
+        max_length=20,
+        choices=ATTENDANCE_CHOICES,
+        default="PENDING"
+    )
+
+    match_status = models.CharField(
+        max_length=20,
+        choices=MATCH_CHOICES,
+        default="PENDING"
+    )
+
+    verified_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    device_id = models.CharField(
+        max_length=100,
+        blank=True
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        constraints = [
-            models.UniqueConstraint(fields=["candidate", "slot"], name="unique_candidate_attendance_per_slot")
-        ]
-        ordering = ["-verified_at"]
+        ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.candidate.name} - {self.attendance_status}"
+        return (
+            f"{self.allocation.candidate.register_number} - "
+            f"{self.attendance_status}"
+        )
 
+
+# =========================================================
+# ATTENDANCE SYNC LOG
+# =========================================================
 
 class AttendanceSyncLog(models.Model):
+
     STATUS_CHOICES = [
-        ("success", "Success"),
-        ("partial", "Partial"),
-        ("failed", "Failed"),
+        ("SUCCESS", "Success"),
+        ("FAILED", "Failed"),
+        ("PENDING", "Pending"),
     ]
 
-    invigilator = models.ForeignKey(Invigilator, on_delete=models.PROTECT, related_name="sync_logs")
-    device_id = models.CharField(max_length=150, blank=True, null=True)
+    invigilator = models.ForeignKey(
+        Invigilator,
+        on_delete=models.PROTECT,
+        related_name="sync_logs"
+    )
+
+    device_id = models.CharField(max_length=100, blank=True)
+
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default="PENDING"
+    )
+
     total_records = models.PositiveIntegerField(default=0)
-    success_count = models.PositiveIntegerField(default=0)
-    failed_count = models.PositiveIntegerField(default=0)
-    sync_started_at = models.DateTimeField(default=timezone.now)
-    sync_completed_at = models.DateTimeField(null=True, blank=True)
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="failed")
+    synced_records = models.PositiveIntegerField(default=0)
+    failed_records = models.PositiveIntegerField(default=0)
+
+    error_message = models.TextField(blank=True)
+
+    synced_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.invigilator.name} - {self.status} - {self.sync_started_at}"
+        return f"{self.invigilator.name} - {self.status}"
 
 
-# invigilator attendence submit
+# =========================================================
+# INVIGILATOR ATTENDANCE SUBMISSION
+# =========================================================
+
 class InvigilatorAttendanceSubmission(models.Model):
 
     invigilator = models.ForeignKey(
@@ -347,44 +741,37 @@ class InvigilatorAttendanceSubmission(models.Model):
         related_name="attendance_submissions"
     )
 
-    # Total candidates allocated to this venue and slot
-    total_candidates = models.PositiveIntegerField(default=0)
-
-    # Attendance summary
-    completed_count = models.PositiveIntegerField(default=0)
-    pending_count = models.PositiveIntegerField(default=0)
-    present_count = models.PositiveIntegerField(default=0)
-    absent_count = models.PositiveIntegerField(default=0)
-
-    # Face verification summary
-    matched_count = models.PositiveIntegerField(default=0)
-    mismatched_count = models.PositiveIntegerField(default=0)
-
-    # Submission information
-    submission_status = models.CharField(
-        max_length=20,
-        choices=[
-            ("completed", "Completed"),
-            ("partial", "Partial"),
-        ],
-        default="partial"
+    submitted_at = models.DateTimeField(
+        null=True,
+        blank=True
     )
 
-    submitted_at = models.DateTimeField(default=timezone.now)
-    updated_at = models.DateTimeField(auto_now=True)
+    is_submitted = models.BooleanField(default=False)
+
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
                 fields=["invigilator", "venue", "slot"],
-                name="unique_invigilator_venue_slot_submission"
+                name="unique_invigilator_submission_per_venue_slot"
             )
         ]
-        ordering = ["-submitted_at"]
+
+    def clean(self):
+        if self.venue_id and not self.venue.is_active:
+            raise ValidationError(
+                {"venue": "Selected venue is inactive."}
+            )
+
+        if self.slot_id and not self.slot.is_active:
+            raise ValidationError(
+                {"slot": "Selected slot is inactive."}
+            )
 
     def __str__(self):
         return (
             f"{self.invigilator.name} - "
-            f"{self.venue.venue_name} - "
-            f"{self.slot.slot_name}"
+            f"{self.venue.venue_code} - "
+            f"{self.slot.session}"
         )

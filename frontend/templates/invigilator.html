@@ -260,7 +260,7 @@
                     <div class="form-group mb-3">
                         <label for="invigilatorCode">Invigilator ID <span>*</span></label>
                         <input type="text" id="invigilatorCode" class="form-control"
-                               placeholder="e.g. INV0001" maxlength="12" autocomplete="off">
+                               placeholder="e.g. INV0001" maxlength="30" autocomplete="off">
                         <small id="invigilatorCodeError" class="crud-field-error"></small>
                         <small class="crud-form-hint">Used as the login username in the mobile app. Max 12 characters.</small>
                     </div>
@@ -268,7 +268,7 @@
                     <div class="form-group mb-3">
                         <label for="invigilatorName">Name <span>*</span></label>
                         <input type="text" id="invigilatorName" class="form-control"
-                               placeholder="Enter full name" maxlength="100">
+                               placeholder="Enter full name" maxlength="150">
                         <small id="invigilatorNameError" class="crud-field-error"></small>
                     </div>
 
@@ -331,8 +331,8 @@
 
 {% block extra_js %}
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script src="{% static 'js/crud_common.js' %}?v=20261207x"></script>
-<script src="{% static 'js/bulk_upload.js' %}?v=20261207x"></script>
-<script src="{% static 'js/assignment_rules.js' %}?v=20261204x"></script>
-<script src="{% static 'js/invigilator.js' %}?v=20261207x"></script>
+<script src="{% static 'js/crud_common.js' %}?v=20261207c"></script>
+<script src="{% static 'js/bulk_upload.js' %}?v=20261207b"></script>
+<script src="{% static 'js/assignment_rules.js' %}?v=20261207c"></script>
+<script src="{% static 'js/invigilator.js' %}?v=20261207b"></script>
 {% endblock %}

@@ -123,7 +123,7 @@
         </div>
 
         <!-- SIDEBAR FOOTER -->
-        <div class="sidebar-footer">
+        <!-- <div class="sidebar-footer">
 
             <div class="profile">
                 <div class="profile-avatar">
@@ -141,13 +141,10 @@
                     </span>
                 </div>
 
-                <button class="logout-btn" id="logoutBtn"
-                        type="button" title="Logout">
-                    <i class="bi bi-box-arrow-right"></i>
-                </button>
-            </div>
+                
+            </div> -->
 
-        </div>
+        <!-- </div> -->
 
     </aside>
 
@@ -168,9 +165,13 @@
                     <span id="currentDate"></span>
                 </div> -->
 
-                <div class="topbar-avatar">
-                    {{ request.user.username}}
+                <div class="profile-avatar">
+                    {{ request.user.username|first|upper }}
                 </div>
+                <button class="logout-btn" id="logoutBtn" type="button" title="Logout">
+                    <i class="bi bi-box-arrow-right"></i>
+                    <span>Logout</span>
+                </button>
             </div>
         </header>
 

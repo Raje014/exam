@@ -277,18 +277,14 @@
         return new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short" });
     }
 
-    // Every date (YYYY-MM-DD) from the exam's from_date to to_date.
+    // A slot runs on its exam's date (ExamSlot has no date of its own).
+    // exam_date and session come from /api/exam-slots/.
+    const slotDate = slot => slot?.exam_date || slot?.date || "";
+    const slotName = slot => slot?.session || slot?.slot_name || "";
+
+    // An exam has a single date.
     function examDates(exam) {
-        const dates = [];
-        if (!exam?.from_date || !exam?.to_date) return dates;
-        const pad = n => String(n).padStart(2, "0");
-        const cursor = new Date(`${exam.from_date}T00:00:00`);
-        const last = new Date(`${exam.to_date}T00:00:00`);
-        while (cursor <= last && dates.length < 366) {
-            dates.push(`${cursor.getFullYear()}-${pad(cursor.getMonth() + 1)}-${pad(cursor.getDate())}`);
-            cursor.setDate(cursor.getDate() + 1);
-        }
-        return dates;
+        return exam?.exam_date ? [exam.exam_date] : [];
     }
 
     // Date dropdown: the exam's dates like "04 Dec 2026 (Fri)"; days without slots are disabled.
@@ -299,7 +295,7 @@
             select.disabled = true;
             return;
         }
-        const slotDates = new Set(examSlots.map(s => s.date));
+        const slotDates = new Set(examSlots.map(slotDate).filter(Boolean));
         const dates = [...new Set([...examDates(exam), ...slotDates])].sort();
 
         select.innerHTML = "";
@@ -324,13 +320,13 @@
             return;
         }
         const daySlots = examSlots
-            .filter(s => s.date === date)
+            .filter(s => slotDate(s) === date)
             .sort((a, b) => compareValues(a.start_time, b.start_time));
 
         select.innerHTML = "";
         select.add(new Option(placeholder, ""));
         daySlots.forEach(s => select.add(new Option(
-            `${s.slot_name} (${formatTime(s.start_time)} – ${formatTime(s.end_time)})`, s.id)));
+            `${slotName(s)} (${formatTime(s.start_time)} – ${formatTime(s.end_time)})`, s.id)));
         select.disabled = !daySlots.length;
 
         if (daySlots.some(s => String(s.id) === String(selected))) select.value = String(selected);
@@ -367,6 +363,8 @@
         weekday,
         examDates,
         fillDateSelect,
-        fillSlotSelect
+        fillSlotSelect,
+        slotDate,
+        slotName
     };
 })();
