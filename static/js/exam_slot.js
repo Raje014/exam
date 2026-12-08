@@ -83,7 +83,7 @@
     function dateLabel(iso) {
         const weekday = new Date(`${iso}T00:00:00`)
             .toLocaleDateString("en-IN", { weekday: "short" });
-        return `${formatDate(iso)} (${weekday})`;
+        return `${formatDate(iso)}`;
     }
 
     // Filter dates: every exam date that has a slot (only the selected exam's date when filtered).

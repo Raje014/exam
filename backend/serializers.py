@@ -23,6 +23,10 @@ class ExamSlotSerializer(serializers.ModelSerializer):
     exam_code = serializers.CharField(source="exam.exam_code", read_only=True)
     exam_name = serializers.CharField(source="exam.exam_name", read_only=True)
     exam_date = serializers.DateField(source="exam.exam_date", read_only=True)
+    # Aliases for the web pages, which read slot.date and slot.slot_name.
+    # A slot has no date of its own: it runs on its exam's date.
+    date = serializers.DateField(source="exam.exam_date", read_only=True)
+    slot_name = serializers.CharField(source="session", read_only=True)
     submitted_count = serializers.SerializerMethodField()
     assignment_count = serializers.SerializerMethodField()
 
@@ -336,27 +340,94 @@ class AttendanceVerificationSerializer(serializers.ModelSerializer):
 # ATTENDANCE SYNC RECORD
 # =========================================================
 
+# class AttendanceSyncRecordSerializer(serializers.Serializer):
+#     allocation_id = serializers.IntegerField()
+#     attendance_status = serializers.ChoiceField(
+#         choices=["PRESENT", "ABSENT"]
+#     )
+#     match_status = serializers.ChoiceField(
+#         choices=["MATCHED", "MISMATCH", "PENDING"]
+#     )
+#     verified_at = serializers.DateTimeField(required=False, allow_null=True)
+
+
+# # =========================================================
+# # ATTENDANCE SYNC REQUEST
+# # =========================================================
+
+# class AttendanceSyncRequestSerializer(serializers.Serializer):
+#     device_id = serializers.CharField(
+#         max_length=100,
+#         required=False,
+#         allow_null=True,
+#         allow_blank=True
+#     )
+
+#     records = AttendanceSyncRecordSerializer(
+#         many=True,
+#         allow_empty=False
+#     )
+
+
+from rest_framework import serializers
+from backend.models import AttendanceVerification
+
+
 class AttendanceSyncRecordSerializer(serializers.Serializer):
-    allocation_id = serializers.IntegerField()
-    attendance_status = serializers.ChoiceField(
-        choices=["PRESENT", "ABSENT"]
-    )
-    match_status = serializers.ChoiceField(
-        choices=["MATCHED", "MISMATCH", "PENDING"]
-    )
-    verified_at = serializers.DateTimeField(required=False, allow_null=True)
 
+    device_record_id = serializers.UUIDField()
 
-# =========================================================
-# ATTENDANCE SYNC REQUEST
-# =========================================================
+    candidate_id = serializers.IntegerField()
+
+    venue_id = serializers.IntegerField()
+
+    slot_id = serializers.IntegerField()
+
+    attendance_status = serializers.CharField()
+
+    match_status = serializers.CharField()
+
+    verified_at = serializers.DateTimeField(
+        required=False,
+        allow_null=True
+    )
+
+    def validate_attendance_status(self, value):
+
+        value = value.upper()
+
+        allowed = ["PRESENT", "ABSENT", "PENDING"]
+
+        if value not in allowed:
+            raise serializers.ValidationError(
+                "Invalid attendance status."
+            )
+
+        return value
+
+    def validate_match_status(self, value):
+
+        value = value.upper()
+
+        if value == "NOT_MATCHED":
+            value = "MISMATCH"
+
+        allowed = ["MATCHED", "MISMATCH", "PENDING"]
+
+        if value not in allowed:
+            raise serializers.ValidationError(
+                "Invalid match status."
+            )
+
+        return value
+
 
 class AttendanceSyncRequestSerializer(serializers.Serializer):
+
     device_id = serializers.CharField(
         max_length=100,
-        required=False,
-        allow_null=True,
-        allow_blank=True
+        allow_blank=True,
+        required=False
     )
 
     records = AttendanceSyncRecordSerializer(

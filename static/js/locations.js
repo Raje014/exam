@@ -5,10 +5,11 @@
         updateSortIcons, renderPagination, bindPaginationControls, setBusy, debounce
     } = window.Crud;
 
+    // Database: State (state_name) -> District (district_name) -> Center (center_code, center_name) -> Venue
     const API = {
         states: "/api/states/",
         districts: "/api/districts/",
-        cities: "/api/cities/",
+        centers: "/api/centers/",
         venues: "/api/venues/"
     };
 
@@ -19,15 +20,15 @@
 
     let state = null;
     let districts = [];
-    let cities = [];
+    let centers = [];
     let venues = [];
     let activeTab = "districts";
     let pendingDelete = null;   // { type, id }
 
     // One pagination/sort state per tab; `view` always points at the active one.
     const views = {
-        districts: { page: 1, pageSize: 10, sortField: "name", sortDirection: "asc" },
-        cities: { page: 1, pageSize: 10, sortField: "name", sortDirection: "asc" }
+        districts: { page: 1, pageSize: 10, sortField: "district_name", sortDirection: "asc" },
+        centers: { page: 1, pageSize: 10, sortField: "center_name", sortDirection: "asc" }
     };
     const view = { ...views.districts };
 
@@ -39,13 +40,15 @@
     // ------------------------------
 
     const byId = (list, id) => list.find(item => String(item.id) === String(id));
-    const citiesOf = districtId => cities.filter(c => String(c.district) === String(districtId));
-    const venuesOfCity = cityId => venues.filter(v => String(v.city) === String(cityId));
+    const centersOf = districtId => centers.filter(c => String(c.district) === String(districtId));
+    const venuesOfCenter = centerId => venues.filter(v => String(v.center) === String(centerId));
     const venuesOfDistrict = districtId =>
-        citiesOf(districtId).reduce((sum, city) => sum + venuesOfCity(city.id).length, 0);
+        centersOf(districtId).reduce((sum, center) => sum + venuesOfCenter(center.id).length, 0);
 
-    const PLURALS = { city: "cities", venue: "venues" };
+    const PLURALS = { center: "centers", venue: "venues" };
     const plural = (n, word) => `${n} ${n === 1 ? word : PLURALS[word]}`;
+
+    const titleCase = text => String(text || "").replace(/\b\w/g, ch => ch.toUpperCase());
 
     // ------------------------------
     // Loading
@@ -53,57 +56,56 @@
 
     async function loadData() {
         $("locationTableBody").innerHTML =
-            `<tr><td colspan="5" class="crud-empty">Loading locations...</td></tr>`;
+            `<tr><td colspan="6" class="crud-empty">Loading locations...</td></tr>`;
 
         try {
             if (!state) {
                 const states = getList(await apiRequest(API.states));
-                state = states.find(s => s.name.trim().toLowerCase() === STATE_NAME);
+                state = states.find(s => s.state_name.trim().toLowerCase() === STATE_NAME);
                 if (!state) throw new Error("Tamil Nadu was not found. Please add it to the States table.");
-                $("stateName").querySelector("span").textContent = state.name;
+                $("stateName").querySelector("span").textContent = titleCase(state.state_name);
             }
 
-            const [districtData, cityData, venueData] = await Promise.all([
+            const [districtData, centerData, venueData] = await Promise.all([
                 apiRequest(`${API.districts}?state_id=${state.id}`),
-                apiRequest(`${API.cities}?state_id=${state.id}`),
-                apiRequest(API.venues).catch(() => [])
+                apiRequest(`${API.centers}?state_id=${state.id}`),
+                apiRequest(`${API.venues}?state_id=${state.id}`).catch(() => [])
             ]);
 
             districts = getList(districtData);
-            cities = getList(cityData);
-            const cityIds = new Set(cities.map(c => String(c.id)));
-            venues = getList(venueData).filter(v => cityIds.has(String(v.city)));
+            centers = getList(centerData);
+            venues = getList(venueData);
 
             populateDistrictSelects();
             updateStats();
             render();
         } catch (error) {
             $("locationTableBody").innerHTML =
-                `<tr><td colspan="5" class="crud-empty">${escapeHTML(error.message)}</td></tr>`;
+                `<tr><td colspan="6" class="crud-empty">${escapeHTML(error.message)}</td></tr>`;
             toast(error.message);
         }
     }
 
     function populateDistrictSelects() {
-        const sorted = [...districts].sort((a, b) => compareValues(a.name, b.name));
+        const sorted = [...districts].sort((a, b) => compareValues(a.district_name, b.district_name));
 
-        [["cityDistrictFilter", "All Districts"], ["cityDistrict", "Select District"]].forEach(([id, placeholder]) => {
+        [["centerDistrictFilter", "All Districts"], ["centerDistrict", "Select District"]].forEach(([id, placeholder]) => {
             const select = $(id);
             const previous = select.value;
             select.innerHTML = "";
             select.add(new Option(placeholder, ""));
-            sorted.forEach(d => select.add(new Option(d.name, d.id)));
+            sorted.forEach(d => select.add(new Option(d.district_name, d.id)));
             select.value = byId(sorted, previous) ? previous : "";
         });
     }
 
     function updateStats() {
         $("statDistricts").textContent = districts.length;
-        $("statCities").textContent = cities.length;
+        $("statCenters").textContent = centers.length;
         $("statVenues").textContent = venues.length;
-        $("statEmptyDistricts").textContent = districts.filter(d => !citiesOf(d.id).length).length;
+        $("statEmptyDistricts").textContent = districts.filter(d => !centersOf(d.id).length).length;
         $("districtTabCount").textContent = districts.length;
-        $("cityTabCount").textContent = cities.length;
+        $("centerTabCount").textContent = centers.length;
     }
 
     // ------------------------------
@@ -116,29 +118,30 @@
 
         let rows;
         if (activeTab === "districts") {
-            const cityFilter = $("districtCityFilter").value;
+            const centerFilter = $("districtCenterFilter").value;
             rows = districts
-                .map(d => ({ ...d, cityCount: citiesOf(d.id).length, venueCount: venuesOfDistrict(d.id) }))
+                .map(d => ({ ...d, centerCount: centersOf(d.id).length, venueCount: venuesOfDistrict(d.id) }))
                 .filter(d => {
-                    if (cityFilter === "with" && !d.cityCount) return false;
-                    if (cityFilter === "without" && d.cityCount) return false;
+                    if (centerFilter === "with" && !d.centerCount) return false;
+                    if (centerFilter === "without" && d.centerCount) return false;
                     if (venueFilter === "with" && !d.venueCount) return false;
                     if (venueFilter === "without" && d.venueCount) return false;
-                    return !search || d.name.toLowerCase().includes(search);
+                    return !search || d.district_name.toLowerCase().includes(search);
                 });
         } else {
-            const districtId = $("cityDistrictFilter").value;
-            rows = cities
+            const districtId = $("centerDistrictFilter").value;
+            rows = centers
                 .map(c => ({
                     ...c,
-                    districtName: byId(districts, c.district)?.name || "-",
-                    venueCount: venuesOfCity(c.id).length
+                    districtName: byId(districts, c.district)?.district_name || "-",
+                    venueCount: venuesOfCenter(c.id).length
                 }))
                 .filter(c => {
                     if (districtId && String(c.district) !== districtId) return false;
                     if (venueFilter === "with" && !c.venueCount) return false;
                     if (venueFilter === "without" && c.venueCount) return false;
-                    return !search || `${c.name} ${c.districtName}`.toLowerCase().includes(search);
+                    return !search ||
+                        `${c.center_code} ${c.center_name} ${c.districtName}`.toLowerCase().includes(search);
                 });
         }
 
@@ -185,14 +188,14 @@
         const isDistricts = activeTab === "districts";
         const rows = getRows();
         const total = rows.length;
-        const colspan = 5;
+        const colspan = isDistricts ? 5 : 6;
 
         $("locationTableHead").innerHTML = isDistricts
-            ? `<tr><th>S.no</th>${sortHeader("name", "District Name")}${sortHeader("cityCount", "Cities")}${sortHeader("venueCount", "Venues")}<th class="text-end">Actions</th></tr>`
-            : `<tr><th>S.no</th>${sortHeader("name", "City Name")}${sortHeader("districtName", "District")}${sortHeader("venueCount", "Venues")}<th class="text-end">Actions</th></tr>`;
+            ? `<tr><th>S.no</th>${sortHeader("district_name", "District Name")}${sortHeader("centerCount", "Centers")}${sortHeader("venueCount", "Venues")}<th class="text-end">Actions</th></tr>`
+            : `<tr><th>S.no</th>${sortHeader("center_code", "Center Code")}${sortHeader("center_name", "Center Name")}${sortHeader("districtName", "District")}${sortHeader("venueCount", "Venues")}<th class="text-end">Actions</th></tr>`;
 
         $("searchCount").textContent = `${total} record${total === 1 ? "" : "s"}`;
-        $("paginationNoun").textContent = isDistricts ? "districts" : "cities";
+        $("paginationNoun").textContent = isDistricts ? "districts" : "centers";
 
         const { start, end } = renderPagination(view, total, render);
         updateSortIcons($("locationTable"), view.sortField, view.sortDirection);
@@ -201,10 +204,10 @@
 
         if (!total) {
             const filtered = $("locationSearch").value || $("venueFilter").value ||
-                (isDistricts ? $("districtCityFilter").value : $("cityDistrictFilter").value);
+                (isDistricts ? $("districtCenterFilter").value : $("centerDistrictFilter").value);
             const empty = isDistricts
                 ? "No districts yet. Click “New District” to add one."
-                : "No cities yet. Click “New City” to add one.";
+                : "No centers yet. Click “New Center” to add one.";
             tbody.innerHTML = `
                 <tr><td colspan="${colspan}" class="crud-empty">
                     <i class="bi bi-geo-alt fs-4 d-block mb-2"></i>
@@ -216,17 +219,18 @@
         tbody.innerHTML = rows.slice(start, end).map((row, index) => isDistricts
             ? `<tr>
                     <td>${start + index + 1}</td>
-                    <td class="cell-strong">${escapeHTML(row.name)}</td>
-                    <td>${countBadge(row.cityCount, "bi-buildings", "Show this district's cities", "show-cities", row.id)}</td>
+                    <td class="cell-strong">${escapeHTML(row.district_name)}</td>
+                    <td>${countBadge(row.centerCount, "bi-buildings", "Show this district's centers", "show-centers", row.id)}</td>
                     <td>${countBadge(row.venueCount, "bi-building", "Venues")}</td>
                     ${actionButtons("district", row.id)}
                </tr>`
             : `<tr>
                     <td>${start + index + 1}</td>
-                    <td class="cell-strong">${escapeHTML(row.name)}</td>
+                    <td class="cell-code">${escapeHTML(row.center_code)}</td>
+                    <td class="cell-strong">${escapeHTML(row.center_name)}</td>
                     <td>${escapeHTML(row.districtName)}</td>
                     <td>${countBadge(row.venueCount, "bi-building", "Venues")}</td>
-                    ${actionButtons("city", row.id)}
+                    ${actionButtons("center", row.id)}
                </tr>`
         ).join("");
     }
@@ -246,13 +250,15 @@
         document.querySelectorAll("[data-tab-only]").forEach(el => {
             el.hidden = el.dataset.tabOnly !== tab;
         });
-        $("addLocationLabel").textContent = tab === "districts" ? "New District" : "New City";
+        $("addLocationLabel").textContent = tab === "districts" ? "New District" : "New Center";
 
         $("locationSearch").value = "";
-        $("locationSearch").placeholder = tab === "districts" ? "Search districts..." : "Search cities or districts...";
+        $("locationSearch").placeholder = tab === "districts"
+            ? "Search districts..."
+            : "Search center code, name or district...";
         $("venueFilter").value = "";
-        if (tab === "cities") {
-            $("cityDistrictFilter").value = districtId;
+        if (tab === "centers") {
+            $("centerDistrictFilter").value = districtId;
             view.page = 1;
         }
         render();
@@ -269,7 +275,7 @@
         $("locationFormAlert").hidden = true;
 
         const isDistrict = type === "district";
-        const noun = isDistrict ? "District" : "City";
+        const noun = isDistrict ? "District" : "Center";
 
         $("locationType").value = type;
         $("locationId").value = item?.id || "";
@@ -277,47 +283,59 @@
         $("locationModalSubtitle").textContent = `Enter the ${noun.toLowerCase()} details below.`;
         $("locationNameLabel").textContent = `${noun} Name`;
         $("locationName").placeholder = `Enter ${noun.toLowerCase()} name`;
-        $("locationName").value = item?.name || "";
-        $("cityDistrictGroup").hidden = isDistrict;
+        $("locationName").maxLength = isDistrict ? 100 : 200;
+        $("locationName").value = (isDistrict ? item?.district_name : item?.center_name) || "";
+        $("centerDistrictGroup").hidden = isDistrict;
+        $("centerCodeGroup").hidden = isDistrict;
+        $("centerCode").value = item?.center_code || "";
         $("saveLocationBtn").innerHTML = item ? UPDATE_LABEL : SAVE_LABEL;
 
         if (!isDistrict) {
-            // New city: default to the district being filtered on.
-            $("cityDistrict").value = item ? String(item.district) : $("cityDistrictFilter").value;
+            // New center: default to the district being filtered on.
+            $("centerDistrict").value = item ? String(item.district) : $("centerDistrictFilter").value;
         }
 
         locationModal.show();
-        setTimeout(() => $(isDistrict || $("cityDistrict").value ? "locationName" : "cityDistrict").focus(), 300);
+        setTimeout(() => {
+            const first = isDistrict ? "locationName" : ($("centerDistrict").value ? "centerCode" : "centerDistrict");
+            $(first).focus();
+        }, 300);
     }
 
     function validate(type, id) {
         clearFieldErrors($("locationForm"));
         const name = $("locationName").value.trim();
-        const districtId = $("cityDistrict").value;
+        const code = $("centerCode").value.trim();
+        const districtId = $("centerDistrict").value;
+        const isDistrict = type === "district";
         let valid = true;
 
-        if (type === "city" && !districtId) {
-            showFieldError("cityDistrict", "Select a district.");
-            valid = false;
-        }
-        if (!name) {
-            showFieldError("locationName", "Name is required.");
-            valid = false;
-        }
-
-        if (name) {
-            const lower = name.toLowerCase();
-            const duplicate = type === "district"
-                ? districts.some(d => String(d.id) !== String(id) && d.name.trim().toLowerCase() === lower)
-                : districtId && citiesOf(districtId).some(c => String(c.id) !== String(id) && c.name.trim().toLowerCase() === lower);
-            if (duplicate) {
-                showFieldError("locationName", type === "district"
-                    ? "This district already exists."
-                    : "This city already exists in the selected district.");
+        if (!isDistrict) {
+            if (!districtId) {
+                showFieldError("centerDistrict", "Select a district.");
+                valid = false;
+            }
+            if (!code) {
+                showFieldError("centerCode", "Center code is required.");
+                valid = false;
+            } else if (centers.some(c => String(c.id) !== String(id) &&
+                    c.center_code.trim().toLowerCase() === code.toLowerCase())) {
+                showFieldError("centerCode", "A center with this code already exists.");
                 valid = false;
             }
         }
-        return valid ? { name, districtId } : null;
+
+        if (!name) {
+            showFieldError("locationName", "Name is required.");
+            valid = false;
+        } else if (isDistrict) {
+            const lower = name.toLowerCase();
+            if (districts.some(d => String(d.id) !== String(id) && d.district_name.trim().toLowerCase() === lower)) {
+                showFieldError("locationName", "This district already exists.");
+                valid = false;
+            }
+        }
+        return valid ? { name, code, districtId } : null;
     }
 
     async function saveLocation(event) {
@@ -330,9 +348,9 @@
 
         const isDistrict = type === "district";
         const payload = isDistrict
-            ? { name: values.name, state: state.id }
-            : { name: values.name, district: Number(values.districtId) };
-        const base = isDistrict ? API.districts : API.cities;
+            ? { district_name: values.name, state: state.id }
+            : { center_code: values.code, center_name: values.name, district: Number(values.districtId) };
+        const base = isDistrict ? API.districts : API.centers;
 
         const button = $("saveLocationBtn");
         setBusy(button, true, "Saving...");
@@ -343,14 +361,20 @@
                 body: JSON.stringify(payload)
             });
             locationModal.hide();
-            toast(`${isDistrict ? "District" : "City"} ${id ? "updated" : "added"} successfully.`, "success");
+            toast(`${isDistrict ? "District" : "Center"} ${id ? "updated" : "added"} successfully.`, "success");
             await loadData();
         } catch (error) {
-            const message = /must make a unique set/i.test(error.message)
-                ? (isDistrict ? "This district already exists." : "This city already exists in the selected district.")
-                : error.message.replace(/^(name|non_field_errors):\s*/i, "");
-            if (/district:/i.test(error.message) && !isDistrict) showFieldError("cityDistrict", message.replace(/^district:\s*/i, ""));
-            else showFieldError("locationName", message);
+            const message = error.message;
+            if (/must make a unique set/i.test(message)) {
+                showFieldError("locationName", "This district already exists.");
+            } else if (/center_code:/i.test(message)) {
+                showFieldError("centerCode", message.replace(/^.*center_code:\s*/i, "").replace(/\|.*$/, "").trim());
+            } else if (/district:/i.test(message) && !isDistrict) {
+                showFieldError("centerDistrict", message.replace(/^.*district:\s*/i, "").replace(/\|.*$/, "").trim());
+            } else {
+                showFieldError("locationName",
+                    message.replace(/^(district_name|center_name|non_field_errors):\s*/i, ""));
+            }
         } finally {
             setBusy(button, false, "", id ? UPDATE_LABEL : SAVE_LABEL);
         }
@@ -362,20 +386,22 @@
 
     function openDeleteModal(type, id) {
         const isDistrict = type === "district";
-        const item = byId(isDistrict ? districts : cities, id);
+        const item = byId(isDistrict ? districts : centers, id);
         if (!item) return;
 
         pendingDelete = { type, id: item.id };
-        $("deleteLocationName").textContent = item.name;
+        $("deleteLocationName").textContent = isDistrict
+            ? item.district_name
+            : `${item.center_name} (${item.center_code})`;
 
-        // Districts with cities and cities with venues are protected in the database.
+        // Districts with centers and centers with venues are protected in the database.
         let blocked = "";
         if (isDistrict) {
-            const cityCount = citiesOf(item.id).length;
-            if (cityCount) blocked = `This district can't be deleted because it has ${plural(cityCount, "city")}. Delete or move them first.`;
+            const centerCount = centersOf(item.id).length;
+            if (centerCount) blocked = `This district can't be deleted because it has ${plural(centerCount, "center")}. Delete or move them first.`;
         } else {
-            const venueCount = venuesOfCity(item.id).length;
-            if (venueCount) blocked = `This city can't be deleted because it has ${plural(venueCount, "venue")}. Move or delete them first.`;
+            const venueCount = venuesOfCenter(item.id).length;
+            if (venueCount) blocked = `This center can't be deleted because it has ${plural(venueCount, "venue")}. Move or delete them first.`;
         }
 
         $("deleteLocationBlocked").textContent = blocked;
@@ -395,9 +421,9 @@
         let refused = false;
 
         try {
-            await apiRequest(`${isDistrict ? API.districts : API.cities}${id}/`, { method: "DELETE" });
+            await apiRequest(`${isDistrict ? API.districts : API.centers}${id}/`, { method: "DELETE" });
             deleteModal.hide();
-            toast(`${isDistrict ? "District" : "City"} deleted successfully.`, "success");
+            toast(`${isDistrict ? "District" : "Center"} deleted successfully.`, "success");
             await loadData();
         } catch (error) {
             if (/Server error/.test(error.message)) {
@@ -419,7 +445,7 @@
 
     // One add button; what it adds depends on the active tab.
     $("addLocationBtn").addEventListener("click", () =>
-        openModal(activeTab === "districts" ? "district" : "city"));
+        openModal(activeTab === "districts" ? "district" : "center"));
     $("locationForm").addEventListener("submit", saveLocation);
     $("confirmDeleteLocationBtn").addEventListener("click", confirmDelete);
     $("deleteLocationModal").addEventListener("hidden.bs.modal", () => { pendingDelete = null; });
@@ -435,9 +461,9 @@
         if (!button) return;
         const { action, type, id } = button.dataset;
 
-        if (action === "edit") openModal(type, byId(type === "district" ? districts : cities, id));
+        if (action === "edit") openModal(type, byId(type === "district" ? districts : centers, id));
         if (action === "delete") openDeleteModal(type, id);
-        if (action === "show-cities") switchTab("cities", { districtId: id });
+        if (action === "show-centers") switchTab("centers", { districtId: id });
     });
 
     // Sort buttons are re-rendered with the header, so listen on the table head.
@@ -456,14 +482,14 @@
     });
 
     const applyFilters = () => { view.page = 1; render(); };
-    ["districtCityFilter", "cityDistrictFilter", "venueFilter"].forEach(id => {
+    ["districtCenterFilter", "centerDistrictFilter", "venueFilter"].forEach(id => {
         $(id).addEventListener("change", applyFilters);
     });
     $("locationSearch").addEventListener("input", debounce(applyFilters, 150));
 
     $("resetFilters").addEventListener("click", () => {
-        ["districtCityFilter", "cityDistrictFilter", "venueFilter", "locationSearch"].forEach(id => { $(id).value = ""; });
-        view.sortField = "name";
+        ["districtCenterFilter", "centerDistrictFilter", "venueFilter", "locationSearch"].forEach(id => { $(id).value = ""; });
+        view.sortField = activeTab === "districts" ? "district_name" : "center_name";
         view.sortDirection = "asc";
         applyFilters();
     });

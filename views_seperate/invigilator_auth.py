@@ -80,12 +80,17 @@ def invigilator_login(request):
         is_active=True
     )
 
-    invigilator = next(
-        (inv for inv in candidates if inv.check_password(password)),
-        None
-    )
+    # invigilator = next(
+    #     (inv for inv in candidates if inv.check_password(password)),
+    #     None
+    # )
 
-    if invigilator is None:
+    invigilator = Invigilator.objects.filter(
+        invigilator_id__iexact=username,
+        is_active=True
+    ).first()
+
+    if invigilator is None or not invigilator.check_password(password):
         return Response(
             {"error": "Invalid username or password"},
             status=status.HTTP_401_UNAUTHORIZED
@@ -128,7 +133,7 @@ def invigilator_login(request):
 
         "phone_number": mask_phone(invigilator.phone_number),
 
-        "must_change_password": invigilator.must_change_password,
+        # "must_change_password": invigilator.must_change_password,
 
         "expires_in_seconds": OTP_VALID_MINUTES * 60
     }
@@ -296,49 +301,17 @@ def verify_otp(request):
     # ---------------------------------
     # Generate JWT after OTP verification
     # ---------------------------------
-
-    now = timezone.now()
-
-    payload = {
-
-        "invigilator_id": invigilator.id,
-
-        "iat": now,
-
-        "exp": now + timedelta(hours=1)
-
-    }
-
-    access_token = jwt.encode(
-
-        payload,
-
-        settings.SECRET_KEY,
-
-        algorithm="HS256"
-
-    )
+    tokens = generate_tokens(invigilator)
 
     return Response(
         {
             "message": "Login successful",
-
-            "access": access_token,
-
-            "token_type": "Bearer",
-
+            **tokens,
             "invigilator": {
-
                 "id": invigilator.id,
-
                 "invigilator_id": invigilator.invigilator_id,
-
                 "name": invigilator.name,
-
-                "phone_number": invigilator.phone_number,
-
-                "must_change_password": invigilator.must_change_password
-
+                "phone_number": invigilator.phone_number
             }
         },
         status=status.HTTP_200_OK

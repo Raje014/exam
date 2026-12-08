@@ -155,6 +155,163 @@ class InvigilatorAssignmentViewSet(viewsets.ModelViewSet):
     # invigilator (Mobile API)
     # -----------------------------------------
 
+    # @action(
+    #     detail=False,
+    #     methods=["get"],
+    #     url_path="current-assignment",
+    #     authentication_classes=[InvigilatorJWTAuthentication],
+    #     permission_classes=[IsInvigilatorAuthenticated]
+    # )
+    # def current_assignment(self, request):
+
+    #     invigilator = request.user
+
+    #     today = timezone.localdate()
+
+    #     # -----------------------------------------
+    #     # 1. Fetch today's active assignments
+    #     # -----------------------------------------
+
+    #     assignments = InvigilatorAssignment.objects.filter(
+
+    #         invigilator=invigilator,
+
+    #         is_active=True,
+
+    #         venue__is_active=True,
+
+    #         slot__exam__exam_date=today
+
+    #     ).select_related(
+
+    #         "venue",
+    #         "venue__center",
+    #         "venue__center__district",
+    #         "venue__center__district__state",
+
+    #         "slot",
+    #         "slot__exam",
+
+    #         "hall"
+
+    #     ).order_by(
+
+    #         "slot__start_time",
+
+    #         "venue__venue_name"
+
+    #     )
+
+    #     assignment_data = []
+
+    #     # -----------------------------------------
+    #     # 2. Prepare assignment details
+    #     # -----------------------------------------
+
+    #     for assignment in assignments:
+
+    #         slot = assignment.slot
+
+    #         exam = slot.exam
+
+    #         venue = assignment.venue
+
+    #         hall = assignment.hall
+
+    #         center = venue.center
+
+    #         district = center.district
+
+    #         state = district.state
+
+    #         assignment_data.append({
+
+    #             "assignment_id": assignment.id,
+
+    #             # Exam details
+    #             "exam": {
+
+    #                 "id": exam.id,
+
+    #                 "exam_code": exam.exam_code,
+
+    #                 "exam_name": exam.exam_name,
+
+    #                 "subject": exam.subject,
+
+    #                 "exam_date": exam.exam_date
+
+    #             },
+
+    #             # Slot details
+    #             "slot": {
+
+    #                 "id": slot.id,
+
+    #                 "session": slot.session,
+
+    #                 "start_time": slot.start_time,
+
+    #                 "end_time": slot.end_time
+
+    #             },
+
+    #             # Venue details
+    #             "venue": {
+
+    #                 "id": venue.id,
+
+    #                 "venue_code": venue.venue_code,
+
+    #                 "venue_name": venue.venue_name,
+
+    #                 "venue_address": venue.venue_address,
+
+    #                 "venue_landmark": venue.venue_landmark,
+
+    #                 "venue_phone": venue.venue_phone
+
+    #             },
+
+    #             # Hall details
+    #             "hall": {
+
+    #                 "id": hall.id,
+
+    #                 "hall_no": hall.hall_no
+
+    #             } if hall else None,
+
+    #             # Location hierarchy
+    #             "center": {
+
+    #                 "id": center.id,
+
+    #                 "center_code": center.center_code,
+
+    #                 "center_name": center.center_name
+
+    #             },
+
+    #             "district": {
+
+    #                 "id": district.id,
+
+    #                 "district_name": district.district_name
+
+    #             },
+
+    #             "state": {
+
+    #                 "id": state.id,
+
+    #                 "state_name": state.state_name
+
+    #             }
+
+    #         })
+
+
     @action(
         detail=False,
         methods=["get"],
@@ -165,151 +322,101 @@ class InvigilatorAssignmentViewSet(viewsets.ModelViewSet):
     def current_assignment(self, request):
 
         invigilator = request.user
-
         today = timezone.localdate()
 
-        # -----------------------------------------
-        # 1. Fetch today's active assignments
-        # -----------------------------------------
-
         assignments = InvigilatorAssignment.objects.filter(
-
             invigilator=invigilator,
-
             is_active=True,
-
             venue__is_active=True,
-
             slot__exam__exam_date=today
-
         ).select_related(
-
+            "invigilator",
             "venue",
             "venue__center",
             "venue__center__district",
             "venue__center__district__state",
-
             "slot",
             "slot__exam",
-
             "hall"
+        ).order_by("-id")
 
-        ).order_by(
+        assignment = assignments.first()
 
-            "slot__start_time",
+        # No assignment found
+        if not assignment:
+            return Response({
+                "message": "No exam assigned for today",
+                "invigilator": {
+                    "id": invigilator.id,
+                    "invigilator_id": invigilator.invigilator_id,
+                    "name": invigilator.name,
+                    "phone_number": invigilator.phone_number
+                },
+                "assignment": None
+            })
 
-            "venue__venue_name"
+        # Related objects
+        exam = assignment.slot.exam
+        slot = assignment.slot
+        venue = assignment.venue
+        hall = assignment.hall
+        center = venue.center
 
-        )
+        return Response({
 
-        assignment_data = []
+            "message": "Assignment fetched successfully",
 
-        # -----------------------------------------
-        # 2. Prepare assignment details
-        # -----------------------------------------
+            # Invigilator details
+            "invigilator": {
+                "id": invigilator.id,
+                "invigilator_id": invigilator.invigilator_id,
+                "name": invigilator.name,
+                "phone_number": invigilator.phone_number
+            },
 
-        for assignment in assignments:
-
-            slot = assignment.slot
-
-            exam = slot.exam
-
-            venue = assignment.venue
-
-            hall = assignment.hall
-
-            center = venue.center
-
-            district = center.district
-
-            state = district.state
-
-            assignment_data.append({
+            "assignment": {
 
                 "assignment_id": assignment.id,
 
                 # Exam details
                 "exam": {
-
                     "id": exam.id,
-
-                    "exam_code": exam.exam_code,
-
-                    "exam_name": exam.exam_name,
-
-                    "subject": exam.subject,
-
-                    "exam_date": exam.exam_date
-
+                    "exam_name": exam.exam_name
                 },
 
                 # Slot details
                 "slot": {
-
                     "id": slot.id,
-
                     "session": slot.session,
-
+                    "date": exam.exam_date,
                     "start_time": slot.start_time,
-
                     "end_time": slot.end_time
-
                 },
 
                 # Venue details
                 "venue": {
-
                     "id": venue.id,
-
-                    "venue_code": venue.venue_code,
-
                     "venue_name": venue.venue_name,
-
-                    "venue_address": venue.venue_address,
-
-                    "venue_landmark": venue.venue_landmark,
-
-                    "venue_phone": venue.venue_phone
-
+                    "address": venue.venue_address,
+                    "landmark": venue.venue_landmark,
+                    "venue_phoneno": venue.venue_phone
                 },
 
                 # Hall details
                 "hall": {
-
                     "id": hall.id,
-
                     "hall_no": hall.hall_no
-
                 } if hall else None,
 
-                # Location hierarchy
+                # Center details
                 "center": {
-
-                    "id": center.id,
-
-                    "center_code": center.center_code,
-
-                    "center_name": center.center_name
-
-                },
-
-                "district": {
-
-                    "id": district.id,
-
-                    "district_name": district.district_name
-
-                },
-
-                "state": {
-
-                    "id": state.id,
-
-                    "state_name": state.state_name
-
+                    "center_name": center.center_name,
+                    "center_code": center.center_code
                 }
 
-            })
+            }
+        })
+
 
         # -----------------------------------------
         # 3. No assignments found

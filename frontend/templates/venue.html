@@ -16,7 +16,7 @@
     <div class="crud-page-heading">
         <div>
             <h2>Venue Management</h2>
-            <p>Manage exam centres and where they are located.</p>
+            <p>Manage exam venues and the center they belong to.</p>
         </div>
 
         <div class="crud-header-actions">
@@ -45,7 +45,7 @@
         </div>
         <div class="crud-stat-card">
             <div class="stat-icon purple"><i class="bi bi-geo-alt"></i></div>
-            <div><span>Cities Covered</span><h3 id="statCities">0</h3></div>
+            <div><span>Centers Covered</span><h3 id="statCenters">0</h3></div>
         </div>
     </div>
 
@@ -77,9 +77,9 @@
             </div>
 
             <div class="filter-group">
-                <label for="cityFilter">City</label>
-                <select id="cityFilter" class="form-select">
-                    <option value="">All Cities</option>
+                <label for="centerFilter">Center</label>
+                <select id="centerFilter" class="form-select">
+                    <option value="">All Centers</option>
                 </select>
             </div>
 
@@ -104,7 +104,7 @@
             <div class="crud-search">
                 <i class="bi bi-search"></i>
                 <input type="text" id="venueSearch"
-                       placeholder="Search venue code, name, address or city..." autocomplete="off">
+                       placeholder="Search venue code, name, address, phone or center..." autocomplete="off">
             </div>
             <span class="crud-search-count" id="searchCount">0 records</span>
         </div>
@@ -118,14 +118,16 @@
                         <th><button type="button" class="sort-btn" data-sort="venue_code">Venue Code <i class="bi bi-arrow-down-up"></i></button></th>
                         <th><button type="button" class="sort-btn" data-sort="venue_name">Venue Name <i class="bi bi-arrow-down-up"></i></button></th>
                         <th><button type="button" class="sort-btn" data-sort="location">Location <i class="bi bi-arrow-down-up"></i></button></th>
-                        <th><button type="button" class="sort-btn" data-sort="address">Address <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="venue_address">Address <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="venue_phone">Phone <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="halls">Halls <i class="bi bi-arrow-down-up"></i></button></th>
                         <th><button type="button" class="sort-btn" data-sort="candidates">Candidates <i class="bi bi-arrow-down-up"></i></button></th>
                         <th><button type="button" class="sort-btn" data-sort="is_active">Status <i class="bi bi-arrow-down-up"></i></button></th>
                         <th class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody id="venueTableBody">
-                    <tr><td colspan="8" class="crud-empty">Loading venues...</td></tr>
+                    <tr><td colspan="10" class="crud-empty">Loading venues...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -179,13 +181,13 @@
                         <div class="form-group">
                             <label for="venueCode">Venue Code <span>*</span></label>
                             <input type="text" id="venueCode" class="form-control"
-                                   placeholder="e.g. T001" maxlength="50" required>
+                                   placeholder="e.g. VEN001" maxlength="50" required>
                             <small id="venueCodeError" class="crud-field-error"></small>
                         </div>
                         <div class="form-group">
                             <label for="venueName">Venue Name <span>*</span></label>
                             <input type="text" id="venueName" class="form-control"
-                                   placeholder="e.g. JCE" maxlength="200" required>
+                                   placeholder="e.g. Government Higher Secondary School" maxlength="200" required>
                             <small id="venueNameError" class="crud-field-error"></small>
                         </div>
                     </div>
@@ -207,11 +209,11 @@
                             <small id="venueDistrictError" class="crud-field-error"></small>
                         </div>
                         <div class="form-group">
-                            <label for="venueCity">City <span>*</span></label>
-                            <select id="venueCity" class="form-select" required disabled>
+                            <label for="venueCenter">Center <span>*</span></label>
+                            <select id="venueCenter" class="form-select" required disabled>
                                 <option value="">Select District First</option>
                             </select>
-                            <small id="venueCityError" class="crud-field-error"></small>
+                            <small id="venueCenterError" class="crud-field-error"></small>
                         </div>
                     </div>
                     <small class="crud-form-hint venue-location-hint">
@@ -221,8 +223,23 @@
                     <div class="form-group mb-3 mt-3">
                         <label for="venueAddress">Address</label>
                         <textarea id="venueAddress" class="form-control" rows="2"
-                                  placeholder="Street, area, landmark"></textarea>
+                                  placeholder="Street, area"></textarea>
                         <small id="venueAddressError" class="crud-field-error"></small>
+                    </div>
+
+                    <div class="crud-form-row mb-3">
+                        <div class="form-group">
+                            <label for="venueLandmark">Landmark</label>
+                            <input type="text" id="venueLandmark" class="form-control"
+                                   placeholder="e.g. Near Bus Stand" maxlength="200">
+                            <small id="venueLandmarkError" class="crud-field-error"></small>
+                        </div>
+                        <div class="form-group">
+                            <label for="venuePhone">Phone</label>
+                            <input type="tel" id="venuePhone" class="form-control"
+                                   placeholder="10-digit number" maxlength="10" inputmode="numeric">
+                            <small id="venuePhoneError" class="crud-field-error"></small>
+                        </div>
                     </div>
 
                     <div class="form-check form-switch venue-active-switch">
@@ -275,5 +292,5 @@
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="{% static 'js/crud_common.js' %}?v=20261207c"></script>
 <script src="{% static 'js/bulk_upload.js' %}?v=20261207b"></script>
-<script src="{% static 'js/venue.js' %}?v=20261207x"></script>
+<script src="{% static 'js/venue.js' %}?v=20261208a"></script>
 {% endblock %}

@@ -43,7 +43,7 @@ class AttendanceSyncAPIView(APIView):
         data = serializer.validated_data
 
         records = data["records"]
-        device_id = data.get("device_id") or ""   # column is NOT NULL
+        device_id = data.get("device_id", "")
 
         # Invigilator comes from JWT
         invigilator = request.user
@@ -55,24 +55,82 @@ class AttendanceSyncAPIView(APIView):
 
         for record in records:
 
-            allocation_id = record["allocation_id"]
+            device_record_id = record["device_record_id"]
+
+            candidate_id = record["candidate_id"]
+            venue_id = record["venue_id"]
+            slot_id = record["slot_id"]
 
             try:
 
                 with transaction.atomic():
 
                     # ---------------------------------
-                    # 1. Get candidate allocation
+                    # 1. Check duplicate device record
+                    # ---------------------------------
+
+                    existing_device_record = (
+                        AttendanceVerification.objects.filter(
+                            device_record_id=device_record_id
+                        ).first()
+                    )
+
+                    if existing_device_record:
+
+                        if (
+                            existing_device_record.invigilator_id
+                            == invigilator.id
+                            and existing_device_record.allocation.candidate_id
+                            == candidate_id
+                            and existing_device_record.allocation.venue_id
+                            == venue_id
+                            and existing_device_record.allocation.slot_id
+                            == slot_id
+                        ):
+
+                            synced_count += 1
+
+                            results.append({
+                                "device_record_id": str(
+                                    device_record_id
+                                ),
+                                "candidate_id": candidate_id,
+                                "status": "already_synced",
+                                "attendance_id": existing_device_record.id
+                            })
+
+                        else:
+
+                            failed_count += 1
+
+                            results.append({
+                                "device_record_id": str(
+                                    device_record_id
+                                ),
+                                "candidate_id": candidate_id,
+                                "status": "failed",
+                                "message": (
+                                    "Device record ID already exists "
+                                    "with different attendance details."
+                                )
+                            })
+
+                        continue
+
+                    # ---------------------------------
+                    # 2. Find candidate allocation
                     # ---------------------------------
 
                     allocation = CandidateAllocation.objects.select_related(
                         "candidate",
+                        "venue",
                         "slot",
                         "slot__exam",
-                        "venue",
                         "hall"
                     ).get(
-                        id=allocation_id,
+                        candidate_id=candidate_id,
+                        venue_id=venue_id,
+                        slot_id=slot_id,
                         is_active=True
                     )
 
@@ -81,28 +139,36 @@ class AttendanceSyncAPIView(APIView):
                     slot = allocation.slot
 
                     # ---------------------------------
-                    # 2. Validate active venue and slot
+                    # 3. Validate venue and slot
                     # ---------------------------------
 
                     if not venue.is_active:
-                        raise ValueError("Venue is inactive.")
+
+                        raise ValueError(
+                            "Venue is inactive."
+                        )
 
                     if not slot.is_active:
-                        raise ValueError("Exam slot is inactive.")
+
+                        raise ValueError(
+                            "Exam slot is inactive."
+                        )
 
                     # ---------------------------------
-                    # 3. Validate invigilator assignment
+                    # 4. Validate invigilator assignment
                     # ---------------------------------
 
-                    assignment_exists = InvigilatorAssignment.objects.filter(
-                        invigilator=invigilator,
-                        venue=venue,
-                        slot=slot,
-                        is_active=True
-                    ).filter(
-                        Q(hall__isnull=True) |
-                        Q(hall=allocation.hall)
-                    ).exists()
+                    assignment_exists = (
+                        InvigilatorAssignment.objects.filter(
+                            invigilator=invigilator,
+                            venue=venue,
+                            slot=slot,
+                            is_active=True
+                        ).filter(
+                            Q(hall__isnull=True) |
+                            Q(hall=allocation.hall)
+                        ).exists()
+                    )
 
                     if not assignment_exists:
 
@@ -111,23 +177,31 @@ class AttendanceSyncAPIView(APIView):
                         )
 
                     # ---------------------------------
-                    # 4. Check existing attendance
+                    # 5. Check existing attendance
                     # ---------------------------------
 
-                    existing = AttendanceVerification.objects.filter(
-                        allocation=allocation
-                    ).first()
+                    existing_attendance = (
+                        AttendanceVerification.objects.filter(
+                            allocation=allocation
+                        ).first()
+                    )
 
-                    if existing:
+                    if existing_attendance:
 
-                        if existing.invigilator_id == invigilator.id:
+                        if (
+                            existing_attendance.invigilator_id
+                            == invigilator.id
+                        ):
 
                             synced_count += 1
 
                             results.append({
-                                "allocation_id": allocation.id,
+                                "device_record_id": str(
+                                    device_record_id
+                                ),
+                                "candidate_id": candidate_id,
                                 "status": "already_synced",
-                                "attendance_id": existing.id
+                                "attendance_id": existing_attendance.id
                             })
 
                         else:
@@ -135,7 +209,10 @@ class AttendanceSyncAPIView(APIView):
                             failed_count += 1
 
                             results.append({
-                                "allocation_id": allocation.id,
+                                "device_record_id": str(
+                                    device_record_id
+                                ),
+                                "candidate_id": candidate_id,
                                 "status": "failed",
                                 "message": (
                                     "Attendance has already been submitted "
@@ -146,10 +223,12 @@ class AttendanceSyncAPIView(APIView):
                         continue
 
                     # ---------------------------------
-                    # 5. Create attendance
+                    # 6. Create attendance
                     # ---------------------------------
 
                     attendance = AttendanceVerification.objects.create(
+
+                        device_record_id=device_record_id,
 
                         allocation=allocation,
 
@@ -174,7 +253,11 @@ class AttendanceSyncAPIView(APIView):
 
                     results.append({
 
-                        "allocation_id": allocation.id,
+                        "device_record_id": str(
+                            device_record_id
+                        ),
+
+                        "candidate_id": candidate_id,
 
                         "attendance_id": attendance.id,
 
@@ -191,7 +274,8 @@ class AttendanceSyncAPIView(APIView):
                 failed_count += 1
 
                 results.append({
-                    "allocation_id": allocation_id,
+                    "device_record_id": str(device_record_id),
+                    "candidate_id": candidate_id,
                     "status": "failed",
                     "message": "Candidate allocation not found."
                 })
@@ -201,7 +285,8 @@ class AttendanceSyncAPIView(APIView):
                 failed_count += 1
 
                 results.append({
-                    "allocation_id": allocation_id,
+                    "device_record_id": str(device_record_id),
+                    "candidate_id": candidate_id,
                     "status": "failed",
                     "message": str(error)
                 })
@@ -211,22 +296,21 @@ class AttendanceSyncAPIView(APIView):
                 failed_count += 1
 
                 results.append({
-                    "allocation_id": allocation_id,
+                    "device_record_id": str(device_record_id),
+                    "candidate_id": candidate_id,
                     "status": "failed",
                     "message": "Unable to save this attendance record."
                 })
 
         # ---------------------------------
-        # 6. Create synchronization log
+        # 7. Create synchronization log
         # ---------------------------------
 
-        if failed_count == 0:
-            sync_status = "SUCCESS"
+        sync_status = (
+            "SUCCESS" if failed_count == 0 else "FAILED"
+        )
 
-        else:
-            sync_status = "FAILED"
-
-        error_message = ""   # column is NOT NULL
+        error_message = ""
 
         if failed_count:
 
@@ -258,6 +342,8 @@ class AttendanceSyncAPIView(APIView):
             "message": "Attendance synchronization completed.",
 
             "sync_log_id": sync_log.id,
+
+            "device_id": device_id,
 
             "total_records": len(records),
 

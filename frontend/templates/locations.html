@@ -16,7 +16,7 @@
     <div class="crud-page-heading">
         <div>
             <h2>Location Management</h2>
-            <p>Manage districts and cities used for exam venues.</p>
+            <p>Manage the districts and exam centers that venues belong to.</p>
         </div>
 
         <div class="crud-header-actions">
@@ -34,7 +34,7 @@
         </div>
         <div class="crud-stat-card">
             <div class="stat-icon green"><i class="bi bi-buildings"></i></div>
-            <div><span>Cities</span><h3 id="statCities">0</h3></div>
+            <div><span>Centers</span><h3 id="statCenters">0</h3></div>
         </div>
         <div class="crud-stat-card">
             <div class="stat-icon purple"><i class="bi bi-building"></i></div>
@@ -42,7 +42,7 @@
         </div>
         <div class="crud-stat-card">
             <div class="stat-icon orange"><i class="bi bi-exclamation-diamond"></i></div>
-            <div><span>Districts Without Cities</span><h3 id="statEmptyDistricts">0</h3></div>
+            <div><span>Districts Without Centers</span><h3 id="statEmptyDistricts">0</h3></div>
         </div>
     </div>
 
@@ -55,8 +55,8 @@
                 <button type="button" class="location-tab active" data-tab="districts" role="tab">
                     <i class="bi bi-map"></i> Districts <span id="districtTabCount">0</span>
                 </button>
-                <button type="button" class="location-tab" data-tab="cities" role="tab">
-                    <i class="bi bi-buildings"></i> Cities <span id="cityTabCount">0</span>
+                <button type="button" class="location-tab" data-tab="centers" role="tab">
+                    <i class="bi bi-buildings"></i> Centers <span id="centerTabCount">0</span>
                 </button>
             </div>
 
@@ -69,18 +69,18 @@
         <div class="crud-filters location-filters">
             <!-- Districts tab -->
             <div class="filter-group" data-tab-only="districts">
-                <label for="districtCityFilter">Cities</label>
-                <select id="districtCityFilter" class="form-select">
+                <label for="districtCenterFilter">Centers</label>
+                <select id="districtCenterFilter" class="form-select">
                     <option value="">All Districts</option>
-                    <option value="with">Has cities</option>
-                    <option value="without">No cities yet</option>
+                    <option value="with">Has centers</option>
+                    <option value="without">No centers yet</option>
                 </select>
             </div>
 
-            <!-- Cities tab -->
-            <div class="filter-group" data-tab-only="cities" hidden>
-                <label for="cityDistrictFilter">District</label>
-                <select id="cityDistrictFilter" class="form-select">
+            <!-- Centers tab -->
+            <div class="filter-group" data-tab-only="centers" hidden>
+                <label for="centerDistrictFilter">District</label>
+                <select id="centerDistrictFilter" class="form-select">
                     <option value="">All Districts</option>
                 </select>
             </div>
@@ -166,18 +166,25 @@
                     <input type="hidden" id="locationId">
                     <input type="hidden" id="locationType" value="district">
 
-                    <div class="form-group mb-3" id="cityDistrictGroup" hidden>
-                        <label for="cityDistrict">District <span>*</span></label>
-                        <select id="cityDistrict" class="form-select">
+                    <div class="form-group mb-3" id="centerDistrictGroup" hidden>
+                        <label for="centerDistrict">District <span>*</span></label>
+                        <select id="centerDistrict" class="form-select">
                             <option value="">Select District</option>
                         </select>
-                        <small id="cityDistrictError" class="crud-field-error"></small>
+                        <small id="centerDistrictError" class="crud-field-error"></small>
+                    </div>
+
+                    <div class="form-group mb-3" id="centerCodeGroup" hidden>
+                        <label for="centerCode">Center Code <span>*</span></label>
+                        <input type="text" id="centerCode" class="form-control"
+                               placeholder="e.g. 0101" maxlength="50">
+                        <small id="centerCodeError" class="crud-field-error"></small>
                     </div>
 
                     <div class="form-group">
                         <label for="locationName"><span id="locationNameLabel">District Name</span> <span>*</span></label>
                         <input type="text" id="locationName" class="form-control"
-                               placeholder="Enter district name" maxlength="100">
+                               placeholder="Enter district name" maxlength="200">
                         <small id="locationNameError" class="crud-field-error"></small>
                     </div>
                 </div>
@@ -221,5 +228,5 @@
 
 {% block extra_js %}
 <script src="{% static 'js/crud_common.js' %}?v=20261207c"></script>
-<script src="{% static 'js/locations.js' %}?v=20261204x"></script>
+<script src="{% static 'js/locations.js' %}?v=20261208a"></script>
 {% endblock %}

@@ -112,8 +112,8 @@
                         <th><button type="button" class="sort-btn" data-sort="exam_code">Exam Code <i class="bi bi-arrow-down-up"></i></button></th>
                         <th><button type="button" class="sort-btn" data-sort="exam_name">Exam Name <i class="bi bi-arrow-down-up"></i></button></th>
                         <th><button type="button" class="sort-btn" data-sort="subject">Subject <i class="bi bi-arrow-down-up"></i></button></th>
-                        <th><button type="button" class="sort-btn" data-sort="from_date">From <i class="bi bi-arrow-down-up"></i></button></th>
-                        <th><button type="button" class="sort-btn" data-sort="to_date">To <i class="bi bi-arrow-down-up"></i></button></th>
+                        <th><button type="button" class="sort-btn" data-sort="exam_date">Date <i class="bi bi-arrow-down-up"></i></button></th>
+                        <!-- <th><button type="button" class="sort-btn" data-sort="to_date">To <i class="bi bi-arrow-down-up"></i></button></th> -->
                         <th><button type="button" class="sort-btn" data-sort="slots">Slots <i class="bi bi-arrow-down-up"></i></button></th>
                         <th><button type="button" class="sort-btn" data-sort="schedule">Schedule <i class="bi bi-arrow-down-up"></i></button></th>
                         <th><button type="button" class="sort-btn" data-sort="is_active">Status <i class="bi bi-arrow-down-up"></i></button></th>
@@ -121,7 +121,7 @@
                     </tr>
                 </thead>
                 <tbody id="examTableBody">
-                    <tr><td colspan="10" class="crud-empty">Loading exams...</td></tr>
+                    <tr><td colspan="9" class="crud-empty">Loading exams...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -192,17 +192,10 @@
                         <small id="examSubjectError" class="crud-field-error"></small>
                     </div>
 
-                    <div class="crud-form-row mb-3">
-                        <div class="form-group">
-                            <label for="examFromDate">From Date <span>*</span></label>
-                            <input type="date" id="examFromDate" class="form-control" required>
-                            <small id="examFromDateError" class="crud-field-error"></small>
-                        </div>
-                        <div class="form-group">
-                            <label for="examToDate">To Date <span>*</span></label>
-                            <input type="date" id="examToDate" class="form-control" required>
-                            <small id="examToDateError" class="crud-field-error"></small>
-                        </div>
+                    <div class="form-group mb-3">
+                        <label for="examDate">Exam Date <span>*</span></label>
+                        <input type="date" id="examDate" class="form-control" required>
+                        <small id="examDateError" class="crud-field-error"></small>
                     </div>
 
                     <div class="form-check form-switch exam-active-switch">

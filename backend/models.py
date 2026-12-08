@@ -610,6 +610,66 @@ class CandidateRelease(models.Model):
 # ATTENDANCE VERIFICATION
 # =========================================================
 
+# class AttendanceVerification(models.Model):
+
+#     ATTENDANCE_CHOICES = [
+#         ("PENDING", "Pending"),
+#         ("PRESENT", "Present"),
+#         ("ABSENT", "Absent"),
+#     ]
+
+#     MATCH_CHOICES = [
+#         ("PENDING", "Pending"),
+#         ("MATCHED", "Matched"),
+#         ("MISMATCH", "Mismatch"),
+#     ]
+
+#     allocation = models.OneToOneField(
+#         CandidateAllocation,
+#         on_delete=models.PROTECT,
+#         related_name="attendance"
+#     )
+
+#     invigilator = models.ForeignKey(
+#         Invigilator,
+#         on_delete=models.PROTECT,
+#         related_name="attendance_verifications"
+#     )
+
+#     attendance_status = models.CharField(
+#         max_length=20,
+#         choices=ATTENDANCE_CHOICES,
+#         default="PENDING"
+#     )
+
+#     match_status = models.CharField(
+#         max_length=20,
+#         choices=MATCH_CHOICES,
+#         default="PENDING"
+#     )
+
+#     verified_at = models.DateTimeField(
+#         null=True,
+#         blank=True
+#     )
+
+#     device_id = models.CharField(
+#         max_length=100,
+#         blank=True
+#     )
+
+#     created_at = models.DateTimeField(auto_now_add=True)
+#     updated_at = models.DateTimeField(auto_now=True)
+
+#     class Meta:
+#         ordering = ["-created_at"]
+
+#     def __str__(self):
+#         return (
+#             f"{self.allocation.candidate.register_number} - "
+#             f"{self.attendance_status}"
+#         )
+
 class AttendanceVerification(models.Model):
 
     ATTENDANCE_CHOICES = [
@@ -624,6 +684,14 @@ class AttendanceVerification(models.Model):
         ("MISMATCH", "Mismatch"),
     ]
 
+    # Mobile-generated unique record ID
+    device_record_id = models.UUIDField(
+        null=True,
+        blank=True,
+        unique=True
+    )
+
+    # Candidate's actual allocation
     allocation = models.OneToOneField(
         CandidateAllocation,
         on_delete=models.PROTECT,
@@ -682,6 +750,7 @@ class AttendanceSyncLog(models.Model):
         ("FAILED", "Failed"),
         ("PENDING", "Pending"),
     ]
+
 
     invigilator = models.ForeignKey(
         Invigilator,

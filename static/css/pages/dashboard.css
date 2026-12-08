@@ -340,7 +340,7 @@
     align-items: center;
     gap: 9px;
     color: #344054;
-    font-weight: 650;
+    /* font-weight: 650; */
 }
 
 .candidate-avatar {

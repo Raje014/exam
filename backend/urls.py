@@ -1,5 +1,4 @@
-
-from django.urls import path, include
+from django.urls import path, re_path, include
 from rest_framework.routers import DefaultRouter
 from .views import *
 from views_seperate.init import *
@@ -53,12 +52,19 @@ router.register(
 
 urlpatterns = [
     # Invigilator login and OTP
-    path("invigilator/login/", invigilator_login, name="invigilator-login"),
-    path("invigilator/verify-otp/", verify_otp, name="verify-otp"),
-    path(
-        "invigilator/change-password/",
+    re_path(r"^invigilator/login/?$", invigilator_login, name="invigilator-login"),
+    re_path(r"^invigilator/verify-otp/?$", verify_otp, name="verify-otp"),
+    re_path(
+        r"^invigilator/change-password/?$",
         invigilator_change_password,
         name="invigilator-change-password"
+    ),
+
+    # refresh api
+    re_path(
+        r"^invigilator/refresh-token/?$",
+        refresh_access_token,
+        name="refresh_access_token"
     ),
 
     # Attendance

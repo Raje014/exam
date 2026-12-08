@@ -19,8 +19,7 @@
         exam_code: "examCode",
         exam_name: "examName",
         subject: "examSubject",
-        from_date: "examFromDate",
-        to_date: "examToDate"
+        exam_date: "examDate"
     };
 
     let exams = [];
@@ -37,8 +36,8 @@
     // ------------------------------
 
     function getSchedule(exam, today = todayISO()) {
-        if (exam.from_date > today) return "upcoming";
-        if (exam.to_date < today) return "completed";
+        if (exam.exam_date > today) return "upcoming";
+        if (exam.exam_date < today) return "completed";
         return "ongoing";
     }
 
@@ -52,35 +51,74 @@
         return slots.filter(slot => String(slot.exam) === String(examId));
     }
 
-    function durationDays(exam) {
-        const from = new Date(`${exam.from_date}T00:00:00`);
-        const to = new Date(`${exam.to_date}T00:00:00`);
-        return Math.round((to - from) / 86400000) + 1;
-    }
+    // function durationDays(exam) {
+    //     const from = new Date(`${exam.from_date}T00:00:00`);
+    //     const to = new Date(`${exam.to_date}T00:00:00`);
+    //     return Math.round((to - from) / 86400000) + 1;
+    // }
 
     // ------------------------------
     // Loading
     // ------------------------------
 
+    // async function loadData() {
+    //     $("examTableBody").innerHTML =
+    //         `<tr><td colspan="9" class="crud-empty">Loading exams...</td></tr>`;
+
+    //     try {
+    //         const [examData, slotData] = await Promise.all([
+    //             apiRequest(EXAM_API),
+    //             apiRequest(SLOT_API)
+    //         ]);
+    //         exams = getList(examData);
+    //         slots = getList(slotData);
+    //         updateStats();
+    //         render();
+    //     } catch (error) {
+    //         $("examTableBody").innerHTML =
+    //             `<tr><td colspan="9" class="crud-empty">${escapeHTML(error.message)}</td></tr>`;
+    //         toast(error.message);
+    //     }
+    // }
+
+
     async function loadData() {
         $("examTableBody").innerHTML =
-            `<tr><td colspan="10" class="crud-empty">Loading exams...</td></tr>`;
+            `<tr><td colspan="9" class="crud-empty">Loading exams...</td></tr>`;
 
         try {
-            const [examData, slotData] = await Promise.all([
-                apiRequest(EXAM_API),
-                apiRequest(SLOT_API)
-            ]);
+            // Exams are the main data. Load them independently.
+            const examData = await apiRequest(EXAM_API);
             exams = getList(examData);
-            slots = getList(slotData);
+
+            console.log("Exam API response:", examData);
+            console.log("Parsed exams:", exams);
+
+            // Slots are optional for displaying the exam table.
+            try {
+                const slotData = await apiRequest(SLOT_API);
+                slots = getList(slotData);
+                console.log("Slot API response:", slotData);
+            } catch (slotError) {
+                console.error("Slot API failed:", slotError);
+                slots = [];
+            }
+
             updateStats();
             render();
+
         } catch (error) {
+            console.error("Exam API failed:", error);
+
             $("examTableBody").innerHTML =
-                `<tr><td colspan="10" class="crud-empty">${escapeHTML(error.message)}</td></tr>`;
+                `<tr><td colspan="9" class="crud-empty">
+                    ${escapeHTML(error.message)}
+                </td></tr>`;
+
             toast(error.message);
         }
     }
+
 
     function updateStats() {
         const today = todayISO();
@@ -105,7 +143,7 @@
             if (status === "active" && !exam.is_active) return false;
             if (status === "inactive" && exam.is_active) return false;
             if (schedule && getSchedule(exam, today) !== schedule) return false;
-            if (runningOn && (exam.from_date > runningOn || exam.to_date < runningOn)) return false;
+            if (runningOn && exam.exam_date !== runningOn) return false;
 
             if (search) {
                 const text = `${exam.exam_code} ${exam.exam_name} ${exam.subject || ""}`.toLowerCase();
@@ -152,7 +190,7 @@
             const hasFilters = $("examSearch").value || $("statusFilter").value ||
                 $("scheduleFilter").value || $("dateFilter").value;
             tbody.innerHTML = `
-                <tr><td colspan="10" class="crud-empty">
+                <tr><td colspan="9" class="crud-empty">
                     <i class="bi bi-journal-x fs-4 d-block mb-2"></i>
                     ${hasFilters ? "No exams match the current filters." : "No exams yet. Click “New Exam” to create one."}
                 </td></tr>`;
@@ -164,8 +202,13 @@
         tbody.innerHTML = filtered.slice(start, end).map((exam, index) => {
             const slotCount = slotsFor(exam.id).length;
             const schedule = SCHEDULE_BADGE[getSchedule(exam, today)];
-            const days = durationDays(exam);
+            // const days = durationDays(exam);
             const slotUrl = `${SLOT_PAGE}?exam_id=${encodeURIComponent(exam.id)}`;
+
+            // <td>
+            //     ${escapeHTML(formatDate(exam.to_date))}
+            //     <span class="exam-duration">${days} day${days === 1 ? "" : "s"}</span>
+            // </td>
 
             return `
                 <tr>
@@ -175,11 +218,7 @@
                         ${escapeHTML(exam.exam_name)}
                     </td>
                     <td>${escapeHTML(exam.subject || "-")}</td>
-                    <td>${escapeHTML(formatDate(exam.from_date))}</td>
-                    <td>
-                        ${escapeHTML(formatDate(exam.to_date))}
-                        <span class="exam-duration">${days} day${days === 1 ? "" : "s"}</span>
-                    </td>
+                    <td>${escapeHTML(formatDate(exam.exam_date))}</td>
                     <td>
                         <a href="${slotUrl}" class="exam-slot-link ${slotCount ? "" : "empty"}"
                            title="${slotCount ? "View slots" : "No slots yet — add one"}">
@@ -220,7 +259,6 @@
         $("examActive").checked = true;
         $("examFormAlert").hidden = true;
         $("examSlotRangeHint").hidden = true;
-        $("examToDate").min = "";
     }
 
     function openAddModal() {
@@ -242,18 +280,24 @@
         $("examCode").value = exam.exam_code || "";
         $("examName").value = exam.exam_name || "";
         $("examSubject").value = exam.subject || "";
-        $("examFromDate").value = exam.from_date || "";
-        $("examToDate").value = exam.to_date || "";
-        $("examToDate").min = exam.from_date || "";
+        $("examDate").value = exam.exam_date || "";
         $("examActive").checked = Boolean(exam.is_active);
+
+        // const examSlots = slotsFor(exam.id);
+        // if (examSlots.length) {
+        //     const dates = examSlots.map(slot => slot.date).sort();
+        //     const hint = $("examSlotRangeHint");
+        //     hint.textContent =
+        //         `This exam has ${examSlots.length} slot(s) between ${formatDate(dates[0])} and ` +
+        //         `${formatDate(dates[dates.length - 1])}. The exam dates must still cover them.`;
+        //     hint.hidden = false;
+        // }
 
         const examSlots = slotsFor(exam.id);
         if (examSlots.length) {
-            const dates = examSlots.map(slot => slot.date).sort();
             const hint = $("examSlotRangeHint");
             hint.textContent =
-                `This exam has ${examSlots.length} slot(s) between ${formatDate(dates[0])} and ` +
-                `${formatDate(dates[dates.length - 1])}. The exam dates must still cover them.`;
+                `This exam has ${examSlots.length} slot(s) scheduled.`;
             hint.hidden = false;
         }
 
@@ -267,18 +311,14 @@
         const code = $("examCode").value.trim();
         const name = $("examName").value.trim();
         const subject = $("examSubject").value.trim();
-        const fromDate = $("examFromDate").value;
-        const toDate = $("examToDate").value;
+        const examDate = $("examDate").value;
         let valid = true;
 
         if (!code) { showFieldError("examCode", "Exam code is required."); valid = false; }
         if (!name) { showFieldError("examName", "Exam name is required."); valid = false; }
         if (subject.length > 200) { showFieldError("examSubject", "Subject must be 200 characters or fewer."); valid = false; }
-        if (!fromDate) { showFieldError("examFromDate", "From date is required."); valid = false; }
-        if (!toDate) { showFieldError("examToDate", "To date is required."); valid = false; }
-
-        if (fromDate && toDate && toDate < fromDate) {
-            showFieldError("examToDate", "To date cannot be earlier than from date.");
+        if (!examDate) {
+            showFieldError("examDate", "Exam date is required.");
             valid = false;
         }
 
@@ -298,18 +338,18 @@
             valid = false;
         }
 
-        if (id && fromDate && toDate && toDate >= fromDate) {
-            const outside = slotsFor(id).filter(slot => slot.date < fromDate || slot.date > toDate);
-            if (outside.length) {
-                showFieldError(
-                    "examToDate",
-                    `${outside.length} existing slot(s) fall outside this date range. Move or delete them first.`
-                );
-                valid = false;
-            }
-        }
+        // if (id && fromDate && toDate && toDate >= fromDate) {
+        //     const outside = slotsFor(id).filter(slot => slot.date < fromDate || slot.date > toDate);
+        //     if (outside.length) {
+        //         showFieldError(
+        //             "examToDate",
+        //             `${outside.length} existing slot(s) fall outside this date range. Move or delete them first.`
+        //         );
+        //         valid = false;
+        //     }
+        // }
 
-        return valid ? { code, name, subject, fromDate, toDate } : null;
+        return valid ? { code, name, subject, examDate } : null;
     }
 
     async function saveExam(event) {
@@ -325,8 +365,7 @@
             exam_code: values.code,
             exam_name: values.name,
             subject: values.subject,
-            from_date: values.fromDate,
-            to_date: values.toDate,
+            exam_date: values.examDate,
             is_active: $("examActive").checked
         };
 
@@ -424,7 +463,7 @@
     const bulk = Bulk.setup({
         noun: "exam",
         templateFile: "exam_upload_template.xlsx",
-        columns: ["exam_code", "exam_name", "from_date", "to_date"],
+        columns: ["exam_code", "exam_name","exam_date"],
         optionalColumns: ["subject", "is_active"],
         formatHint: "Dates as YYYY-MM-DD or DD-MM-YYYY. subject is optional. is_active: Yes / No (blank = Yes).",
         sampleRows: [
@@ -440,19 +479,19 @@
             rows.forEach(row => {
                 const code = Bulk.text(row.exam_code);
                 const name = Bulk.text(row.exam_name);
-                const fromDate = Bulk.parseDate(row.from_date);
-                const toDate = Bulk.parseDate(row.to_date);
+                // const fromDate = Bulk.parseDate(row.from_date);
+                // const toDate = Bulk.parseDate(row.to_date);
                 const active = Bulk.parseBool(row.is_active, true);
                 const problems = [];
 
                 if (!code) problems.push("exam code missing");
                 else if (code.length > 20) problems.push("exam code longer than 20 characters");
                 if (!name) problems.push("exam name missing");
-                if (!Bulk.text(row.from_date)) problems.push("from date missing");
-                else if (!fromDate) problems.push(`invalid from date "${row.from_date}"`);
-                if (!Bulk.text(row.to_date)) problems.push("to date missing");
-                else if (!toDate) problems.push(`invalid to date "${row.to_date}"`);
-                if (fromDate && toDate && toDate < fromDate) problems.push("to date is before from date");
+                // if (!Bulk.text(row.from_date)) problems.push("from date missing");
+                // else if (!fromDate) problems.push(`invalid from date "${row.from_date}"`);
+                // if (!Bulk.text(row.to_date)) problems.push("to date missing");
+                // else if (!toDate) problems.push(`invalid to date "${row.to_date}"`);
+                // if (fromDate && toDate && toDate < fromDate) problems.push("to date is before from date");
                 if (active === null) problems.push(`is_active must be Yes or No`);
 
                 const codeKey = code.toLowerCase();
@@ -474,8 +513,9 @@
                             exam_code: code,
                             exam_name: name,
                             subject: Bulk.text(row.subject),
-                            from_date: fromDate,
-                            to_date: toDate,
+                            exam_date: Bulk.parseDate(row.exam_date),
+                            // from_date: fromDate,
+                            // to_date: toDate,
                             is_active: active
                         }
                     });
@@ -493,14 +533,38 @@
     // Events
     // ------------------------------
 
+    const requiredElements = [
+        "openBulkUploadBtn",
+        "addExamBtn",
+        "examForm",
+        "confirmDeleteExamBtn",
+        "deleteExamModal",
+        "examModal",
+        "examTableBody",
+        "examSearch",
+        "statusFilter",
+        "scheduleFilter",
+        "dateFilter",
+        "resetFilters",
+        "examTable"
+    ];
+
+    const missingElements = requiredElements.filter(id => !$(id));
+
+    if (missingElements.length > 0) {
+        console.error("Missing HTML elements:", missingElements);
+        toast(`Missing HTML elements: ${missingElements.join(", ")}`);
+        return;
+    }
+
     $("addExamBtn").addEventListener("click", openAddModal);
     $("examForm").addEventListener("submit", saveExam);
     $("confirmDeleteExamBtn").addEventListener("click", confirmDelete);
     $("deleteExamModal").addEventListener("hidden.bs.modal", () => { pendingDeleteId = null; });
 
-    $("examFromDate").addEventListener("change", () => {
-        $("examToDate").min = $("examFromDate").value;
-    });
+    // $("examFromDate").addEventListener("change", () => {
+    //     $("examToDate").min = $("examFromDate").value;
+    // });
 
     $("examTableBody").addEventListener("click", event => {
         const button = event.target.closest("button[data-action]");
