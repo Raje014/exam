@@ -22,7 +22,18 @@ export function SearchRow({ table, placeholder }) {
                 <input type="text" placeholder={placeholder} autoComplete="off"
                     value={table.search} onChange={e => table.setSearch(e.target.value)} />
             </div>
-            <span className="crud-search-count">{plural(table.total, "record")}</span>
+            {/* <span className="crud-search-count">{plural(table.total, "record")}</span> */}
+        </div>
+    );
+}
+
+// Search input on its own, for the single-line .crud-toolbar (search + filters + reset)
+export function SearchBox({ table, placeholder }) {
+    return (
+        <div className="crud-search">
+            <i className="bi bi-search" />
+            <input type="text" placeholder={placeholder} autoComplete="off" aria-label="Search"
+                value={table.search} onChange={e => table.setSearch(e.target.value)} />
         </div>
     );
 }

@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useMatches, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useData } from "../context/DataContext";
 
 // Sidebar menu (same sections and icons as base.html)
 const NAV_SECTIONS = [
-    { heading: "MAIN", links: [{ to: "/dashboard", icon: "bi-grid", label: "Overview" }] },
+    { heading: "MAIN", links: [{ to: "/dashboard", icon: "bi-grid", label: "Dashboard" }] },
     {
         heading: "MASTER DATA",
         links: [
@@ -24,7 +24,7 @@ const NAV_SECTIONS = [
         heading: "STAFF MANAGEMENT",
         links: [
             { to: "/invigilators", icon: "bi-people", label: "Invigilators" },
-            { to: "/invigilator-assignments", icon: "bi-person-check", label: "Invigilator Assignments" }
+            { to: "/invigilator-assignments", icon: "bi-person-check", label: "Map Invigilators" }
         ]
     },
     {
@@ -41,6 +41,57 @@ const NAV_SECTIONS = [
 ];
 
 // Same breakpoint as the mobile rules in common.css
+// Top-right account chip: avatar + name; click opens a small card with the
+// user's details. Logout sits quietly inside that card instead of on the bar.
+function UserMenu({ user, onLogout }) {
+    const [open, setOpen] = useState(false);
+    const ref = useRef(null);
+    const name = user?.username || "User";
+    const initial = name[0]?.toUpperCase() || "U";
+    const role = user?.is_superuser ? "Administrator" : "Staff";
+
+    useEffect(() => {
+        if (!open) return undefined;
+        const onClick = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+        const onKey = e => e.key === "Escape" && setOpen(false);
+        document.addEventListener("mousedown", onClick);
+        document.addEventListener("keydown", onKey);
+        return () => {
+            document.removeEventListener("mousedown", onClick);
+            document.removeEventListener("keydown", onKey);
+        };
+    }, [open]);
+
+    return (
+        <div className="user-menu" ref={ref}>
+            <button type="button" className={`user-chip${open ? " open" : ""}`} aria-haspopup="true" aria-expanded={open}
+                onClick={() => setOpen(o => !o)}>
+                <span className="user-avatar">{initial}</span>
+                <span className="user-chip-text">
+                    <strong>{name}</strong>
+                    <small>{role}</small>
+                </span>
+                <i className="bi bi-chevron-down user-chip-caret" />
+            </button>
+
+            {open && (
+                <div className="user-card" role="menu">
+                    <dl className="user-card-details">
+                        <div><dt>Username</dt><dd>{name}</dd></div>
+                        <div><dt>Role</dt><dd>{role}</dd></div>
+                    </dl>
+
+                    <div className="user-card-foot">
+                        <button type="button" className="user-signout" role="menuitem" onClick={onLogout}>
+                            <i className="bi bi-box-arrow-right" /> Sign out
+                        </button>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
 const MOBILE_QUERY = "(max-width: 768px)";
 const COLLAPSED_KEY = "sentry-sidebar-collapsed";
 
@@ -121,7 +172,7 @@ export default function MainLayout() {
                         <div className="nav-section" key={section.heading}>
                             <p className="nav-heading">{section.heading}</p>
                             {section.links.map(link => (
-                                <NavLink key={link.to} to={link.to} className="nav-link">
+                                <NavLink key={link.to} to={link.to} className="nav-link" title={collapsed ? link.label : ""}>
                                     <i className={`bi ${link.icon}`} />
                                     <span>{link.label}</span>
                                 </NavLink>
@@ -130,7 +181,7 @@ export default function MainLayout() {
                     ))}
                 </div>
 
-                <div className="sidebar-footer">
+                {/* <div className="sidebar-footer">
                     <div className="profile">
                         <div className="profile-avatar">{user?.username?.[0]?.toUpperCase()}</div>
                         <div className="profile-details">
@@ -141,7 +192,7 @@ export default function MainLayout() {
                             <i className="bi bi-box-arrow-right" />
                         </button>
                     </div>
-                </div>
+                </div> */}
             </aside>
 
             <main className="main-content">
@@ -154,14 +205,35 @@ export default function MainLayout() {
                                 <i className={`bi ${isMobile ? "bi-list" : "bi-layout-sidebar"}`} />
                             </button>
                         )}
-                        <div className="breadcrumb">
-                            <span>Sentry AI FR Platform</span>
+                        {/* <div className="breadcrumb">
+                            {/* <span>Overview</span> *
+                            <NavLink to="/dashboard" className="breadcrumb-link">
+                                Dashboard
+                            </NavLink>
                             <i className="bi bi-chevron-right" />
                             <strong>{handle.breadcrumb || "Overview"}</strong>
+                        </div> */}
+                        <div className="breadcrumb">
+                            {pathname === "/dashboard" ? (
+                                <div>
+                                <strong className="breadcrumb-text" style={{paddingRight: '8px'}}>Dashboard </strong> 
+                                <i className="bi bi-chevron-right" />
+                                </div>
+                            ) : (
+                                <>
+                                    <NavLink to="/dashboard" className="breadcrumb-link">
+                                        Dashboard
+                                    </NavLink>
+
+                                    <i className="bi bi-chevron-right" />
+
+                                    <strong>{handle.breadcrumb || "Page"}</strong>
+                                </>
+                            )}
                         </div>
                     </div>
                     <div className="topbar-right">
-                        <div className="topbar-avatar">{user?.username}</div>
+                        <UserMenu user={user} onLogout={handleLogout} />
                     </div>
                 </header>
 

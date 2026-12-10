@@ -8,8 +8,10 @@
 export const ENDPOINTS = {
     states: "/api/states/",
     districts: "/api/districts/",
-    cities: "/api/cities/",
+    centers: "/api/centers/",
     venues: "/api/venues/",
+    halls: "/api/halls/",
+    allocations: "/api/candidate-allocations/",
     exams: "/api/exams/",
     slots: "/api/exam-slots/",
     invigilators: "/api/invigilators/",
@@ -89,6 +91,19 @@ export const deleteItem = (collection, id) =>
 // Candidate release (push) for one exam slot: views_seperate/candidate.py push_candidates
 export const pushCandidates = (examId, slotId) =>
     apiRequest("/api/candidates/push/", { method: "POST", body: JSON.stringify({ exam_id: Number(examId), slot_id: Number(slotId) }) });
+
+// Bulk upload (backend/views.py bulk_upload_record).
+// Invigilators: one Excel row per request; the server creates the location, exam, slot and assignment too.
+export const bulkUploadInvigilator = payload =>
+    apiRequest("/api/bulk-upload/invigilators/", { method: "POST", body: JSON.stringify(payload) });
+
+// Candidates: every row + the photo ZIP in ONE multipart request, saved in one transaction.
+export function bulkUploadCandidates(rows, photosZip) {
+    const formData = new FormData();
+    formData.append("rows", JSON.stringify(rows));
+    if (photosZip) formData.append("photos_zip", photosZip);
+    return apiRequest("/api/bulk-upload/candidates/", { method: "POST", body: formData });
+}
 
 // Attendance list with the server-side filters of attendance_list()
 export async function fetchAttendance(params = {}) {

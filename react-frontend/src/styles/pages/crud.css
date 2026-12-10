@@ -6,18 +6,18 @@
     justify-content: space-between;
     align-items: center;
     gap: 16px;
-    margin-bottom: 24px;
+    margin-bottom: 15px;
 }
 
 .crud-page-heading h2 {
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 700;
     color: #202b3c;
-    margin: 0 0 4px;
+    margin: 0 0 3px;
 }
 
 .crud-page-heading p {
-    font-size: 13px;
+    font-size: 12px;
     color: #818b9a;
     margin: 0;
 }
@@ -991,3 +991,24 @@
         flex: 1 1 160px;
     }
 }
+
+
+/* Page-heading count pill: same height as the header buttons */
+.heading-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 40px;
+    padding: 0 14px;
+    border: 1px solid #e6eaf0;
+    border-radius: 8px;
+    background: #fff;
+    color: #667085;
+    font-size: 12.5px;
+    white-space: nowrap;
+}
+
+.heading-count i { color: #1579f6; font-size: 14px; }
+.heading-count strong { color: #1f2a44; font-weight: 700; }
+
+.crud-header-actions .btn { height: 40px; display: inline-flex; align-items: center; gap: 6px; }

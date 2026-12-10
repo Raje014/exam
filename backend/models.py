@@ -729,8 +729,27 @@ class AttendanceVerification(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    # device_id of the ABSENT rows the server adds itself once every
+    # invigilator of a venue + slot has pressed Complete.
+    AUTO_ABSENT_DEVICE = "AUTO_ABSENT"
+
     class Meta:
         ordering = ["-created_at"]
+
+    @property
+    def is_auto_absent(self):
+        return self.device_id == self.AUTO_ABSENT_DEVICE and self.device_record_id is None
+
+    @staticmethod
+    def rank(match_status, auto_absent=False):
+        """
+        Which record wins when two invigilators mark the same candidate:
+        face match (MATCHED) > manual (anything else) > automatic absent.
+        A higher rank replaces a lower one; equal ranks keep the first.
+        """
+        if auto_absent:
+            return 0
+        return 2 if match_status == "MATCHED" else 1
 
     def __str__(self):
         return (

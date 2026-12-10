@@ -312,3 +312,109 @@
 .dashboard-page .stat-accent.purple { --accent: #8254d8; }
 .dashboard-page .stat-accent.green { --accent: #249966; }
 .dashboard-page .stat-accent.orange { --accent: #e58b35; }
+
+/* ================================================================
+ * Compact single-line toolbar: search + only the needed filters + reset
+ * (overrides the bigger .crud-toolbar sizes in crud.css)
+ * ================================================================ */
+.crud-toolbar {
+    gap: 8px;
+    margin-bottom: 14px;
+    flex-wrap: nowrap;
+}
+
+.crud-toolbar .crud-search {
+    flex: 1 1 220px;
+    min-width: 180px;
+    min-height: 36px;
+    height: 36px;
+}
+
+.crud-toolbar .form-select {
+    flex: 0 1 170px;
+    width: 170px;
+    min-width: 120px;
+    min-height: 36px;
+    height: 36px;
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: 12px;
+}
+
+.crud-toolbar .filter-actions .btn {
+    height: 36px;
+    padding: 0 12px;
+}
+
+.crud-toolbar .form-check.form-switch {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+@media (max-width: 1100px) {
+    .crud-toolbar { flex-wrap: wrap; }
+    .crud-toolbar .crud-search { flex-basis: 100%; }
+    .crud-toolbar .form-select { flex: 1 1 150px; }
+}
+
+/* ================================================================
+ * Page that fits the screen (Invigilator Mapping tab): no page scroll,
+ * only the invigilator list scrolls.  76px topbar + 2 x 28px padding.
+ * ================================================================ */
+.page-fit {
+    height: calc(100vh - 76px - 56px);
+    min-height: 420px;
+    display: flex;
+    flex-direction: column;
+}
+
+.page-fit > .page-heading { margin-bottom: 16px; }
+
+.page-fit > .crud-card {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.page-fit .inv-tabs { margin-bottom: 14px; flex-shrink: 0; }
+
+.map-fit {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.map-fit[hidden] { display: none; }
+
+.map-fit .map-select-all { flex-shrink: 0; }
+
+.map-fit .map-picker-list {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+}
+
+.map-fit .map-picker-item { padding: 8px 14px; }
+.map-fit .map-picker-avatar { width: 30px; height: 30px; font-size: 12px; }
+
+.map-fit .map-actions { margin-top: 12px; flex-shrink: 0; }
+
+.map-fit .map-actions-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.map-fit .map-all-link { margin-top: 0; }
+
+@media (max-width: 992px) {
+    .page-fit { height: calc(100vh - 76px - 48px); }
+}
+
+@media (max-width: 768px) {
+    /* Small screens: normal page scroll again */
+    .page-fit { height: auto; }
+    .map-fit .map-picker-list { max-height: 60vh; }
+}

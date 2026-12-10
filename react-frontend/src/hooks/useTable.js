@@ -43,6 +43,8 @@ export default function useTable(rows, { searchText, sortValue, initialSort = nu
     return {
         search, setSearch,
         sort, toggleSort,
+        // Reset: back to the table's starting sort (or no sort)
+        resetSort: () => setSort(initialSort),
         page: currentPage, setPage, pageSize,
         setPageSize: size => { setPageSize(size); setPage(1); },
         total, totalPages, start, end,

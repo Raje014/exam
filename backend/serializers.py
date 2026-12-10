@@ -336,43 +336,6 @@ class AttendanceVerificationSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at", "updated_at"]
 
 
-# =========================================================
-# ATTENDANCE SYNC RECORD
-# =========================================================
-
-# class AttendanceSyncRecordSerializer(serializers.Serializer):
-#     allocation_id = serializers.IntegerField()
-#     attendance_status = serializers.ChoiceField(
-#         choices=["PRESENT", "ABSENT"]
-#     )
-#     match_status = serializers.ChoiceField(
-#         choices=["MATCHED", "MISMATCH", "PENDING"]
-#     )
-#     verified_at = serializers.DateTimeField(required=False, allow_null=True)
-
-
-# # =========================================================
-# # ATTENDANCE SYNC REQUEST
-# # =========================================================
-
-# class AttendanceSyncRequestSerializer(serializers.Serializer):
-#     device_id = serializers.CharField(
-#         max_length=100,
-#         required=False,
-#         allow_null=True,
-#         allow_blank=True
-#     )
-
-#     records = AttendanceSyncRecordSerializer(
-#         many=True,
-#         allow_empty=False
-#     )
-
-
-from rest_framework import serializers
-from backend.models import AttendanceVerification
-
-
 class AttendanceSyncRecordSerializer(serializers.Serializer):
 
     device_record_id = serializers.UUIDField()

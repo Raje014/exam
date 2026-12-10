@@ -178,13 +178,51 @@ class AttendanceSyncAPIView(APIView):
 
                     # ---------------------------------
                     # 5. Check existing attendance
+                    #
+                    # One record per candidate per slot. When the
+                    # candidate is already marked, the stronger record
+                    # wins: face match > manual > automatic absent.
+                    # Equal strength keeps the first one synced.
                     # ---------------------------------
 
                     existing_attendance = (
-                        AttendanceVerification.objects.filter(
-                            allocation=allocation
-                        ).first()
+                        AttendanceVerification.objects
+                        .select_for_update()
+                        .filter(allocation=allocation)
+                        .first()
                     )
+
+                    incoming_rank = AttendanceVerification.rank(
+                        record["match_status"]
+                    )
+
+                    if existing_attendance and incoming_rank > AttendanceVerification.rank(
+                        existing_attendance.match_status,
+                        auto_absent=existing_attendance.is_auto_absent
+                    ):
+
+                        # Replace the weaker record with this one
+                        existing_attendance.device_record_id = device_record_id
+                        existing_attendance.invigilator = invigilator
+                        existing_attendance.attendance_status = record["attendance_status"]
+                        existing_attendance.match_status = record["match_status"]
+                        existing_attendance.verified_at = record.get("verified_at")
+                        existing_attendance.device_id = device_id
+                        existing_attendance.save()
+
+                        synced_count += 1
+
+                        results.append({
+                            "device_record_id": str(device_record_id),
+                            "candidate_id": candidate_id,
+                            "attendance_id": existing_attendance.id,
+                            "status": "synced",
+                            "message": "Replaced an earlier, weaker attendance record.",
+                            "candidate_name": candidate.name,
+                            "register_number": candidate.register_number
+                        })
+
+                        continue
 
                     if existing_attendance:
 

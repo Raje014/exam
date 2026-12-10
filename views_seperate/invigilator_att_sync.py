@@ -19,6 +19,55 @@ from django.utils import timezone
 from backend.models import *
 
 
+def _mark_unmarked_absent(venue, slot, closing_invigilator):
+    """
+    When every invigilator assigned to this venue + slot has pressed
+    Complete, save ABSENT for each candidate there that nobody marked.
+
+    These rows carry device_id AUTO_ABSENT, no device_record_id, and the
+    invigilator whose Complete closed the venue. They rank below any real
+    record, so a late sync from the mobile app still replaces them.
+
+    Returns the number of candidates marked absent (0 if the venue is not
+    finished yet or everyone was already marked).
+    """
+    assigned = set(
+        InvigilatorAssignment.objects.filter(
+            venue=venue, slot=slot, is_active=True
+        ).values_list("invigilator_id", flat=True)
+    )
+    submitted = set(
+        InvigilatorAttendanceSubmission.objects.filter(
+            venue=venue, slot=slot, is_submitted=True
+        ).values_list("invigilator_id", flat=True)
+    )
+
+    if not assigned or not assigned <= submitted:
+        return 0
+
+    unmarked = CandidateAllocation.objects.filter(
+        venue=venue,
+        slot=slot,
+        is_active=True,
+        attendance__isnull=True
+    )
+
+    now = timezone.now()
+    created = AttendanceVerification.objects.bulk_create([
+        AttendanceVerification(
+            allocation=allocation,
+            invigilator=closing_invigilator,
+            attendance_status="ABSENT",
+            match_status="PENDING",
+            verified_at=now,
+            device_id=AttendanceVerification.AUTO_ABSENT_DEVICE,
+        )
+        for allocation in unmarked
+    ])
+
+    return len(created)
+
+
 @api_view(["POST"])
 @authentication_classes([InvigilatorJWTAuthentication])
 @permission_classes([IsInvigilatorAuthenticated])
@@ -187,6 +236,21 @@ def submit_attendance_summary(request):
             )
 
             # -----------------------------------------
+            # 7b. Once every invigilator of this venue + slot
+            #     has submitted, candidates nobody marked
+            #     are saved as ABSENT.
+            # -----------------------------------------
+
+            auto_absent_count = _mark_unmarked_absent(venue, slot, invigilator)
+
+            if auto_absent_count:
+                # Recount so the response matches what is now stored
+                completed_count = attendance.count()
+                present_count = attendance.filter(attendance_status="PRESENT").count()
+                absent_count = attendance.filter(attendance_status="ABSENT").count()
+                pending_count = max(total_candidates - completed_count, 0)
+
+            # -----------------------------------------
             # 8. Complete the slot when every assigned
             #    invigilator of this slot has submitted
             # -----------------------------------------
@@ -285,7 +349,11 @@ def submit_attendance_summary(request):
 
                         "matched": matched_count,
 
-                        "mismatched": mismatched_count
+                        "mismatched": mismatched_count,
+
+                        # unmarked candidates saved as ABSENT because
+                        # every invigilator of this venue + slot is done
+                        "auto_absent": auto_absent_count
 
                     },
 

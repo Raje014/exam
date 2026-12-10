@@ -3,59 +3,65 @@ import { useSearchParams } from "react-router-dom";
 import { useCollections, useData } from "../context/DataContext";
 import { createItem, deleteItem, updateItem } from "../services/api";
 import { fieldErrors } from "../utils/serverErrors";
+import { candidateBulkProps, MAX_REGISTER_LENGTH } from "../utils/bulkConfigs";
 import { useToast } from "../context/ToastContext";
 import useTable from "../hooks/useTable";
 import useExamSlotFilter from "../hooks/useExamSlotFilter";
 import Modal, { DeleteModal } from "../components/Modal";
 import BulkUploadModal from "../components/BulkUploadModal";
-import { ActionButtons, EmptyRow, Pagination, SearchRow, SortHeader } from "../components/Table";
-import { CardHeading, Field, FilterGroup, FormAlert, PageHeading, ResetButton, SaveButton, StatCards } from "../components/PageParts";
-import { DateSelect, ExamSelect, SlotSelect, VenueSelect } from "../components/ExamSlotSelects";
-import { formatDate, formatTime, plural, sameId, slotLabel, weekday } from "../utils/format";
+import { ActionButtons, Badge, EmptyRow, Pagination, SearchBox, SortHeader } from "../components/Table";
+import { Field, FilterGroup, FormAlert, HeadingCount, PageHeading, ResetButton, SaveButton, StatCards } from "../components/PageParts";
+import { ExamSlotSelect } from "../components/ExamSlotSelects";
+import { compareValues, formatDate, formatTime, formatTimeRange, sameId, slotLabel, weekday } from "../utils/format";
 
-const EMPTY_FORM = { name: "", register_number: "", age: "", gender: "", post: "", exam: "", date: "", slot: "", venue: "", photoFile: null };
-const REGISTER_LENGTH = 12;   // register numbers must be exactly 12 characters
+const EMPTY_FORM = {
+    name: "", father_name: "", register_number: "", application_number: "", address: "",
+    exam: "", slot: "", venue: "", hall: "", photoFile: null, hasPhoto: false
+};
 
-function normalizeGender(value) {
-    const v = String(value ?? "").trim().toLowerCase();
-    if (["m", "male"].includes(v)) return "Male";
-    if (["f", "female"].includes(v)) return "Female";
-    if (["o", "other", "others", "transgender"].includes(v)) return "Other";
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const PHOTO_HINT = "JPG, PNG or WEBP · max 5 MB";
+
+// Server field names (also the keys of the form errors), like FIELD_MAP in candidate.js
+const SERVER_FIELDS = ["name", "register_number", "application_number", "father_name", "address", "exam", "slot", "venue", "hall", "photo"];
+const REGISTER_TAKEN = "This register number is already used for this exam.";
+
+const examLabel = exam => `${exam.exam_name} (${exam.exam_code})${exam.is_active ? "" : " — inactive"}`;
+const venueLabel = venue => `${venue.venue_name} (${venue.venue_code})${venue.is_active ? "" : " — inactive"}`;
+const sessionLabel = slot => `${slot.slot_name} (${formatTime(slot.start_time)} – ${formatTime(slot.end_time)})`;
+
+function photoProblem(file) {
+    if (!file) return "";
+    if (!PHOTO_TYPES.includes(file.type)) return "Please choose a JPG, PNG or WEBP image.";
+    if (file.size > MAX_PHOTO_BYTES) return "Photo must be 5 MB or smaller.";
     return "";
 }
 
-// Step 1 of the candidate bulk upload: the exam / slot / default venue every row is registered to.
-function BulkAllocation({ exams, venues, filter, venue, setVenue, errors }) {
+// <select> with a placeholder and "— inactive" labels (fillSelect in candidate.js)
+function LabeledSelect({ id, items, label, value, onChange, placeholder, invalid, disabled }) {
+    const current = items.some(item => sameId(item.id, value)) ? String(value) : "";
     return (
-        <>
-            <strong>Choose the allocation</strong>
-            <p>Every candidate in the file is registered to this exam and slot.</p>
-            <div className="crud-form-row bulk-allocation">
-                <Field label="Exam" id="bulkExam" required error={errors.exam} className="">
-                    <ExamSelect id="bulkExam" exams={exams} value={filter.examId} onChange={filter.setExam} placeholder="Select Exam" invalid={errors.exam} />
-                </Field>
-                <Field label="Date" id="bulkDate" required error={errors.date} className="">
-                    <DateSelect id="bulkDate" exam={filter.exam} examSlots={filter.examSlots} value={filter.date} onChange={filter.setDate} placeholder="Select Date" invalid={errors.date} />
-                </Field>
-                <Field label="Slot" id="bulkSlot" required error={errors.slot} className="">
-                    <SlotSelect id="bulkSlot" examId={filter.examId} date={filter.date} examSlots={filter.examSlots} value={filter.slotId} onChange={filter.setSlot} placeholder="Select Slot" invalid={errors.slot} />
-                </Field>
-                <Field label="Default Venue" id="bulkVenue" required error={errors.venue} className="">
-                    <VenueSelect id="bulkVenue" venues={venues} value={venue} onChange={setVenue} placeholder="Select Venue" invalid={errors.venue} />
-                </Field>
-            </div>
-        </>
+        <select id={id} className={`form-select${invalid ? " is-invalid" : ""}`} value={current}
+            disabled={disabled} onChange={e => onChange(e.target.value)}>
+            <option value="">{placeholder}</option>
+            {items.map(item => <option key={item.id} value={item.id}>{label(item)}</option>)}
+        </select>
     );
 }
 
 export default function Candidates() {
-    const { exams, slots, venues, candidates } = useData();
-    const { loading, error, reload } = useCollections(["candidates", "exams", "slots", "venues"]);
+    const data = useData();
+    const { candidates, allocations, slots, halls, centers } = data;
+    const { loading, error, reload } = useCollections(["candidates", "allocations", "exams", "slots", "venues", "halls", "centers"]);
     const toast = useToast();
     const [params] = useSearchParams();
 
+    const exams = useMemo(() => [...data.exams].sort((a, b) => compareValues(a.exam_name, b.exam_name)), [data.exams]);
+    const venues = useMemo(() => [...data.venues].sort((a, b) => compareValues(a.venue_name, b.venue_name)), [data.venues]);
+
     const filter = useExamSlotFilter(exams, slots, { examId: params.get("exam_id") || "" });
-    const [venueFilter, setVenueFilter] = useState("");
+    const [venueFilter, setVenueFilter] = useState(params.get("venue_id") || "");
 
     // ?slot_id= link: select the slot (and its exam and date) once the slots have loaded.
     const slotParam = params.get("slot_id");
@@ -75,217 +81,305 @@ export default function Candidates() {
     const [deleting, setDeleting] = useState(null);
     const [viewing, setViewing] = useState(null);
     const [bulkOpen, setBulkOpen] = useState(false);
-    const bulkFilter = useExamSlotFilter(exams, slots);
-    const [bulkVenue, setBulkVenue] = useState("");
-    const [bulkErrors, setBulkErrors] = useState({});
 
     const getExam = useCallback(id => exams.find(e => sameId(e.id, id)), [exams]);
     const getVenue = useCallback(id => venues.find(v => sameId(v.id, id)), [venues]);
     const getSlot = useCallback(id => slots.find(s => sameId(s.id, id)), [slots]);
+    const getHall = useCallback(id => halls.find(h => sameId(h.id, id)), [halls]);
 
+    // A candidate's seat: its active allocation, else any allocation (allocationOf in candidate.js).
+    const allocationByCandidate = useMemo(() => {
+        const map = new Map();
+        allocations.forEach(a => {
+            const key = String(a.candidate);
+            const existing = map.get(key);
+            if (!existing || (!existing.is_active && a.is_active)) map.set(key, a);
+        });
+        return map;
+    }, [allocations]);
+    const allocationOf = useCallback(c => allocationByCandidate.get(String(c.id)) || null, [allocationByCandidate]);
+
+    const slotsForExam = useCallback(examId => slots
+        .filter(s => sameId(s.exam, examId))
+        .sort((a, b) => compareValues(a.start_time, b.start_time)), [slots]);
+    const hallsForVenue = useCallback(venueId => halls
+        .filter(h => sameId(h.venue, venueId))
+        .sort((a, b) => compareValues(a.hall_no, b.hall_no)), [halls]);
+
+    const { examId: examFilter, date: dateFilter, slotId: slotFilter } = filter;
     const rows = useMemo(() => candidates.filter(c => {
-        if (!filter.matchesSlot(getSlot(c.slot))) return false;
-        if (venueFilter && !sameId(c.venue, venueFilter)) return false;
+        const allocation = allocationOf(c);
+        const slot = allocation ? getSlot(allocation.slot) : null;
+        if (examFilter && !sameId(c.exam, examFilter)) return false;
+        if (dateFilter && (!slot || slot.date !== dateFilter)) return false;
+        if (slotFilter && !sameId(allocation?.slot, slotFilter)) return false;
+        if (venueFilter && !sameId(allocation?.venue, venueFilter)) return false;
         return true;
-    }), [candidates, filter, venueFilter, getSlot]);
+    }), [candidates, allocationOf, getSlot, examFilter, dateFilter, slotFilter, venueFilter]);
 
-    const searchText = useCallback(c => `${c.name} ${c.register_number} ${getExam(c.exam)?.exam_name || ""}`, [getExam]);
+    const searchText = useCallback(c => {
+        const allocation = allocationOf(c);
+        const exam = getExam(c.exam);
+        return [
+            c.name, c.register_number, c.application_number, c.father_name,
+            exam?.exam_name, exam?.exam_code, getVenue(allocation?.venue)?.venue_name, getHall(allocation?.hall)?.hall_no
+        ].join(" ");
+    }, [allocationOf, getExam, getVenue, getHall]);
     const sortValue = useCallback((c, field) => {
-        if (field === "exam") return getExam(c.exam)?.exam_name;
-        if (field === "venue") return getVenue(c.venue)?.venue_name;
-        if (field === "date") return getSlot(c.slot)?.date;
-        if (field === "slot") return `${getSlot(c.slot)?.date} ${getSlot(c.slot)?.start_time}`;
-        return c[field];
-    }, [getExam, getVenue, getSlot]);
+        const allocation = allocationOf(c);
+        if (field === "exam") return getExam(c.exam)?.exam_name || "";
+        if (field === "venue") return getVenue(allocation?.venue)?.venue_name || "";
+        if (field === "hall") return getHall(allocation?.hall)?.hall_no || "";
+        if (field === "date") {
+            const slot = allocation ? getSlot(allocation.slot) : null;
+            return slot ? `${slot.date} ${slot.start_time}` : "";
+        }
+        if (field === "slot") {
+            const slot = allocation ? getSlot(allocation.slot) : null;
+            return slot ? `${slot.date} ${slot.start_time}` : "";
+        }
+        return c[field] ?? "";
+    }, [allocationOf, getExam, getVenue, getHall, getSlot]);
     const table = useTable(rows, { searchText, sortValue });
 
     const withPhoto = candidates.filter(c => c.photo).length;
+    const allocated = candidates.filter(c => allocationOf(c)).length;
+
+    const hasFilters = Boolean(examFilter || dateFilter || slotFilter || venueFilter || table.search);
 
     const resetFilters = () => {
         filter.reset();
         setVenueFilter("");
         table.setSearch("");
+        table.resetSort();
     };
 
     // ---------- Add / edit ----------
-    const openForm = (c = null) => {
+    // The exam's only session is picked automatically (populateFormSlots in candidate.js).
+    const withSession = f => {
+        const examSlots = f.exam ? slotsForExam(f.exam) : [];
+        if (!examSlots.some(s => sameId(s.id, f.slot))) f.slot = "";
+        if (!f.slot && examSlots.length === 1) f.slot = String(examSlots[0].id);
+        return f;
+    };
+
+    const openAdd = () => {
+        setErrors({});
+        setFormAlert("");
+        // Pre-fill the allocation from the active filters.
+        setForm(withSession({ ...EMPTY_FORM, exam: examFilter, slot: slotFilter, venue: venueFilter }));
+    };
+
+    const openEdit = c => {
+        const allocation = allocationOf(c);
         setErrors({});
         setFormAlert("");
         setViewing(null);
-        if (!c) {
-            setForm({ ...EMPTY_FORM, exam: filter.examId, date: filter.date, slot: filter.slotId, venue: venueFilter });
-            return;
-        }
-        setForm({ ...EMPTY_FORM, ...c, age: String(c.age), exam: String(c.exam), slot: String(c.slot), venue: String(c.venue), date: getSlot(c.slot)?.date || "" });
+        setForm(withSession({
+            ...EMPTY_FORM,
+            id: c.id,
+            name: c.name || "",
+            father_name: c.father_name || "",
+            register_number: c.register_number || "",
+            application_number: c.application_number || "",
+            address: c.address || "",
+            exam: String(c.exam ?? ""),
+            slot: allocation ? String(allocation.slot) : "",
+            venue: allocation ? String(allocation.venue) : "",
+            hall: getHall(allocation?.hall)?.hall_no || "",
+            hasPhoto: Boolean(c.photo)
+        }));
     };
 
-    const update = (key, value) => setForm(f => ({
-        ...f,
-        [key]: value,
-        ...(key === "exam" ? { date: "", slot: "" } : {}),
-        ...(key === "date" ? { slot: "" } : {})
-    }));
+    const update = (key, value) => setForm(f => {
+        const next = { ...f, [key]: value };
+        if (key === "exam") return withSession({ ...next, slot: "" });
+        if (key === "venue") next.hall = "";
+        return next;
+    });
 
-    const formExam = getExam(form?.exam);
-    const formExamSlots = slots.filter(s => sameId(s.exam, form?.exam));
+    const onPhotoSelected = e => {
+        const file = e.target.files[0] || null;
+        const problem = photoProblem(file);
+        setErrors(prev => ({ ...prev, photo: problem }));
+        if (problem) {
+            e.target.value = "";
+            update("photoFile", null);
+            return;
+        }
+        update("photoFile", file);
+    };
+
+    const formExams = form ? exams.filter(e => e.is_active || sameId(e.id, form.exam)) : [];
+    const formVenues = form ? venues.filter(v => v.is_active || sameId(v.id, form.venue)) : [];
+    const formExamSlots = form?.exam ? slotsForExam(form.exam) : [];
+    const formSlot = formExamSlots.find(s => sameId(s.id, form?.slot));
+    const formHalls = form?.venue ? hallsForVenue(form.venue) : [];
+    const examDateHint = !form?.exam ? "" : formSlot
+        ? `Exam date: ${formatDate(formSlot.date)} (${weekday(formSlot.date)})`
+        : `${formExamSlots.length} session(s) available`;
 
     const registerTaken = (examId, register, exceptId = "") => candidates.some(c =>
         sameId(c.exam, examId) && !sameId(c.id, exceptId) &&
-        String(c.register_number).trim().toLowerCase() === register.trim().toLowerCase());
+        String(c.register_number || "").trim().toLowerCase() === register.trim().toLowerCase());
+
+    const validate = () => {
+        const v = {
+            name: form.name.trim(),
+            father_name: form.father_name.trim(),
+            register_number: form.register_number.trim(),
+            application_number: form.application_number.trim(),
+            address: form.address.trim(),
+            exam: form.exam,
+            slot: form.slot,
+            venue: form.venue,
+            hall: form.hall.trim()
+        };
+        const next = {};
+
+        if (!v.name) next.name = "Name is required.";
+        else if (v.name.length > 150) next.name = "Name cannot exceed 150 characters.";
+
+        if (!v.register_number) next.register_number = "Register number is required.";
+        else if (v.register_number.length > MAX_REGISTER_LENGTH) next.register_number = `Max ${MAX_REGISTER_LENGTH} characters.`;
+
+        if (v.application_number.length > 50) next.application_number = "Application number cannot exceed 50 characters.";
+        if (v.father_name.length > 150) next.father_name = "Father name cannot exceed 150 characters.";
+        if (v.address.length > 500) next.address = "Address cannot exceed 500 characters.";
+
+        if (!v.exam) next.exam = "Select an exam.";
+        else if (!v.slot) next.slot = "Select a session.";
+        if (!v.venue) next.venue = "Select a venue.";
+
+        if (!v.hall) next.hall = "Enter the hall number.";
+        else if (v.hall.length > 50) next.hall = "Max 50 characters.";
+
+        const photo = photoProblem(form.photoFile);
+        if (photo) next.photo = photo;
+
+        if (v.exam && v.register_number && registerTaken(v.exam, v.register_number, form.id)) {
+            next.register_number = REGISTER_TAKEN;
+        }
+        return { values: v, errors: next };
+    };
+
+    // Create the hall for the venue, or reuse it when the number already exists (ensureHall in candidate.js).
+    const ensureHall = async (venueId, hallNo) => {
+        const target = hallNo.trim().toLowerCase();
+        const existing = hallsForVenue(venueId).find(h => String(h.hall_no).trim().toLowerCase() === target);
+        if (existing) return existing.id;
+        const created = await createItem("halls", { venue: Number(venueId), hall_no: hallNo.trim() });
+        return created.id;
+    };
 
     const submit = async () => {
-        const next = {};
-        const reg = form.register_number.trim();
-        const age = Number(form.age);
-        if (!form.name.trim()) next.name = "Name is required.";
-        if (!reg) next.register_number = "Register number is required.";
-        else if (reg.length !== REGISTER_LENGTH) next.register_number = `Register number must be exactly ${REGISTER_LENGTH} characters (currently ${reg.length}).`;
-        else if (form.exam && registerTaken(form.exam, reg, form.id)) next.register_number = "This register number is already used for this exam.";
-        if (!form.age) next.age = "Age is required.";
-        else if (!Number.isInteger(age) || age < 1 || age > 100) next.age = "Enter an age from 1 to 100.";
-        if (!form.gender) next.gender = "Select a gender.";
-        if (!form.post.trim()) next.post = "Post is required.";
-        if (form.photoFile && form.photoFile.size > 5 * 1024 * 1024) next.photo = "Photo must be 5 MB or smaller.";
-        if (!form.exam) next.exam = "Select an exam.";
-        if (!form.date) next.date = "Select a date.";
-        if (!form.slot) next.slot = "Select a slot.";
-        if (!form.venue) next.venue = "Select a venue.";
+        const { values, errors: next } = validate();
         setErrors(next);
         setFormAlert("");
         if (Object.keys(next).length) return;
 
-        // multipart form data, as in candidate.js (the photo is an ImageField)
+        // 1. Candidate (multipart: the photo is an ImageField). No file chosen = keep the existing photo.
         const formData = new FormData();
-        formData.append("name", form.name.trim());
-        formData.append("register_number", reg);
-        formData.append("age", age);
-        formData.append("gender", form.gender);
-        formData.append("post", form.post.trim());
-        formData.append("exam", form.exam);
-        formData.append("slot", form.slot);
-        formData.append("venue", form.venue);
-        if (form.photoFile) formData.append("photo", form.photoFile);   // no file chosen = keep the existing photo
+        formData.append("name", values.name);
+        formData.append("father_name", values.father_name);
+        formData.append("register_number", values.register_number);
+        formData.append("application_number", values.application_number);
+        formData.append("address", values.address);
+        formData.append("exam", values.exam);
+        if (form.photoFile) formData.append("photo", form.photoFile);
 
+        const editingId = form.id;
         setBusy(true);
         try {
-            if (form.id) await updateItem("candidates", form.id, formData);
-            else await createItem("candidates", formData);
-            toast(form.id ? "Candidate updated successfully." : "Candidate added successfully.", "success");
+            const saved = editingId
+                ? await updateItem("candidates", editingId, formData)
+                : await createItem("candidates", formData);
+
+            // 2. Hall, 3. allocation (patch the existing one when editing)
+            const hallId = await ensureHall(values.venue, values.hall);
+            const current = editingId ? allocationOf({ id: editingId }) : null;
+            const allocation = {
+                candidate: saved.id,
+                slot: Number(values.slot),
+                venue: Number(values.venue),
+                hall: hallId,
+                is_active: true
+            };
+            if (current) await updateItem("allocations", current.id, allocation);
+            else await createItem("allocations", allocation);
+
             setForm(null);
-            await reload();
+            toast(editingId ? "Candidate updated successfully." : "Candidate added successfully.", "success");
         } catch (err) {
-            if (/register_number must make a unique set/i.test(err.message)) {
-                setErrors({ register_number: "This register number is already used for this exam." });
+            if (/register_number must make a unique set|unique_candidate_register/i.test(err.message)) {
+                setErrors({ register_number: REGISTER_TAKEN });
             } else {
-                const mapped = fieldErrors(err.message, ["name", "register_number", "age", "gender", "post", "exam", "slot", "venue", "photo"]);
+                const mapped = fieldErrors(err.message, SERVER_FIELDS);
                 if (Object.keys(mapped).length) setErrors(mapped);
                 else setFormAlert(err.message);
             }
         } finally {
             setBusy(false);
         }
+        // The candidate may have been saved before the allocation failed.
+        await reload();
     };
 
     const confirmDelete = async () => {
         setBusy(true);
         try {
             await deleteItem("candidates", deleting.id);
-            toast("Candidate deleted successfully.", "success");
             setDeleting(null);
+            toast("Candidate deleted successfully.", "success");
             await reload();
         } catch (err) {
+            // e.g. "Attendance is already marked for this candidate, so it cannot be deleted."
             toast(err.message);
         } finally {
             setBusy(false);
         }
     };
 
-    // ---------- Bulk upload (same checks as candidate.js) ----------
-    const openBulk = () => {
-        bulkFilter.apply({ examId: filter.examId, date: filter.date, slotId: filter.slotId });
-        setBulkVenue(venues.some(v => v.is_active && sameId(v.id, venueFilter)) ? venueFilter : "");
-        setBulkErrors({});
-        setBulkOpen(true);
-    };
-
-    const bulkReady = Boolean(bulkFilter.examId && bulkFilter.slotId && bulkVenue);
-
-    const showBulkAllocationErrors = () => setBulkErrors({
-        exam: bulkFilter.examId ? "" : "Select an exam.",
-        date: bulkFilter.examId && !bulkFilter.date ? "Select a date." : "",
-        slot: bulkFilter.date && !bulkFilter.slotId ? "Select a slot." : "",
-        venue: bulkVenue ? "" : "Select a venue."
-    });
-
-    const validateBulk = rows => {
-        const valid = [];
-        const errors = [];
-        const seen = new Map();
-
-        rows.forEach(row => {
-            const problems = [];
-            const register = row.register_number || "";
-            const age = Number(row.age);
-            const gender = normalizeGender(row.gender);
-
-            if (!register) problems.push("register number missing");
-            else if (register.length !== REGISTER_LENGTH) {
-                problems.push(`register number must be exactly ${REGISTER_LENGTH} characters (has ${register.length})`);
-            }
-            if (!row.name) problems.push("name missing");
-            if (!row.post) problems.push("post missing");
-            if (!row.age) problems.push("age missing");
-            else if (!Number.isInteger(age) || age < 1 || age > 100) problems.push("age must be 1–100");
-            if (!gender) problems.push(row.gender ? `unknown gender "${row.gender}"` : "gender missing");
-
-            let venueId = bulkVenue;
-            if (row.venue_code) {
-                const venue = venues.find(v => v.venue_code.toLowerCase() === row.venue_code.toLowerCase());
-                if (!venue) problems.push(`venue code "${row.venue_code}" not found`);
-                else if (!venue.is_active) problems.push(`venue "${row.venue_code}" is inactive`);
-                else venueId = String(venue.id);
-            }
-
-            if (register) {
-                const key = register.toLowerCase();
-                if (seen.has(key)) problems.push(`duplicate of row ${seen.get(key)}`);
-                else seen.set(key, row.excelRow);
-                if (bulkFilter.examId && registerTaken(bulkFilter.examId, register)) problems.push("already registered for this exam");
-            }
-
-            if (problems.length) {
-                errors.push({ row: row.excelRow, label: register, message: problems.join(", ") });
-            } else {
-                valid.push({
-                    excelRow: row.excelRow,
-                    label: register,
-                    payload: {
-                        exam: Number(bulkFilter.examId),
-                        slot: Number(bulkFilter.slotId),
-                        venue: Number(venueId),
-                        register_number: register,
-                        name: row.name,
-                        age,
-                        gender,
-                        post: row.post
-                    }
-                });
-            }
-        });
-        return { valid, errors };
-    };
-
+    // ---------- View ----------
+    const viewAllocation = viewing ? allocationOf(viewing) : null;
     const viewExam = viewing && getExam(viewing.exam);
-    const viewVenue = viewing && getVenue(viewing.venue);
-    const viewSlot = viewing && getSlot(viewing.slot);
+    const viewSlot = viewAllocation && getSlot(viewAllocation.slot);
+    const viewVenue = viewAllocation && getVenue(viewAllocation.venue);
+    const viewHall = viewAllocation && getHall(viewAllocation.hall);
+    const viewCenter = viewVenue && centers.find(c => sameId(c.id, viewVenue.center));
+    const viewDetails = viewing ? [
+        ["section", "Candidate"],
+        ["Name", viewing.name],
+        ["Father's Name", viewing.father_name],
+        ["Register Number", viewing.register_number],
+        ["Application Number", viewing.application_number],
+        ["Address", viewing.address],
+        ["section", "Exam"],
+        ["Exam", viewExam?.exam_name],
+        ["Subject", viewExam?.subject],
+        ["Session", viewSlot ? slotLabel(viewSlot) : "Not allocated"],
+        ["section", "Venue"],
+        ["Center", viewCenter ? `${viewCenter.center_name} (${viewCenter.center_code})` : ""],
+        ["Venue", viewVenue ? `${viewVenue.venue_name} (${viewVenue.venue_code})` : "Not allocated"],
+        ["Hall Number", viewHall?.hall_no],
+        ["Venue Address", viewVenue?.venue_address],
+        ["Landmark", viewVenue?.venue_landmark],
+        ["Venue Phone", viewVenue?.venue_phone]
+    ] : [];
+
+    const inputClass = (base, key) => `${base}${errors[key] ? " is-invalid" : ""}`;
 
     return (
         <div className="page-container">
             <PageHeading title="Candidate Management" description="Register candidates and allocate them to an exam slot and venue.">
-                <button type="button" className="btn btn-outline-primary" onClick={openBulk}>
+                <HeadingCount
+                    value={hasFilters ? `${table.total} / ${candidates.length}` : candidates.length}
+                    label={candidates.length === 1 ? "candidate" : "candidates"}
+                    icon="bi-people" />
+                <button type="button" className="btn btn-outline-primary" onClick={() => setBulkOpen(true)}>
                     <i className="bi bi-upload" /> Bulk Upload
                 </button>
-                <button type="button" className="btn btn-primary" onClick={() => openForm()}>
+                <button type="button" className="btn btn-primary" onClick={openAdd}>
                     <i className="bi bi-plus-lg" /> New Candidate
                 </button>
             </PageHeading>
@@ -294,73 +388,61 @@ export default function Candidates() {
                 { label: "Total Candidates", value: candidates.length, icon: "bi-people", color: "blue" },
                 { label: "Photo Uploaded", value: withPhoto, icon: "bi-person-bounding-box", color: "green" },
                 { label: "Photo Missing", value: candidates.length - withPhoto, icon: "bi-person-exclamation", color: "orange" },
-                { label: "Venues Allocated", value: new Set(candidates.map(c => c.venue)).size, icon: "bi-building", color: "purple" }
+                { label: "Allocated", value: allocated, icon: "bi-building-check", color: "purple" }
             ]} /> */}
 
             <div className="crud-card">
-                <CardHeading title="Candidate Details" description="View and manage registered candidates." count={plural(candidates.length, "candidate")} />
-
-                <div className="crud-filters crud-filters-5">
-                    <FilterGroup label="Exam" id="examFilter">
-                        <ExamSelect id="examFilter" exams={exams} value={filter.examId} onChange={filter.setExam} />
-                    </FilterGroup>
-                    <FilterGroup label="Date" id="dateFilter">
-                        <DateSelect id="dateFilter" exam={filter.exam} examSlots={filter.examSlots} value={filter.date} onChange={filter.setDate} />
-                    </FilterGroup>
-                    <FilterGroup label="Slot" id="slotFilter">
-                        <SlotSelect id="slotFilter" examId={filter.examId} date={filter.date} examSlots={filter.examSlots} value={filter.slotId} onChange={filter.setSlot} />
-                    </FilterGroup>
-                    <FilterGroup label="Venue" id="venueFilter">
-                        <VenueSelect id="venueFilter" venues={venues} value={venueFilter} onChange={setVenueFilter} />
-                    </FilterGroup>
+                <div className="crud-toolbar">
+                    <SearchBox table={table} placeholder="Search name, register / application no., venue or hall..." />
+                    <LabeledSelect id="examFilter" items={exams} label={examLabel} value={examFilter} onChange={filter.setExam} placeholder="All Exams" />
+                    <ExamSlotSelect id="slotFilter" examId={examFilter} examSlots={filter.examSlots} value={slotFilter} onChange={filter.setSlot} />
+                    <LabeledSelect id="venueFilter" items={venues} label={venueLabel} value={venueFilter} onChange={setVenueFilter} placeholder="All Venues" />
                     <ResetButton onClick={resetFilters} />
                 </div>
-
-                <SearchRow table={table} placeholder="Search name, register number or exam..." />
 
                 <div className="table-responsive crud-table-wrapper">
                     <table className="table crud-table">
                         <thead>
                             <tr>
                                 <th>S.no</th>
-                                <SortHeader field="register_number" label="Register Number" table={table} />
+                                <SortHeader field="register_number" label="Register No." table={table} />
                                 <SortHeader field="name" label="Candidate Name" table={table} />
                                 <SortHeader field="exam" label="Exam" table={table} />
                                 <SortHeader field="venue" label="Venue" table={table} />
+                                <SortHeader field="hall" label="Hall" table={table} />
                                 <SortHeader field="date" label="Date" table={table} />
-                                <SortHeader field="slot" label="Slot" table={table} />
+                                <SortHeader field="slot" label="Session" table={table} />
                                 <th className="text-end">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             {!table.total && (
-                                <EmptyRow colSpan={8} icon="bi-people">
-                                    {loading ? "Loading candidates..." : error ? error : candidates.length ? "No candidates match the current filters." : "No candidates yet. Click “New Candidate” to add one."}
+                                <EmptyRow colSpan={9} icon="bi-people">
+                                    {loading ? "Loading candidates..." : error ? error
+                                        : hasFilters ? "No candidates match the current filters." : "No candidates yet. Add one or use Bulk Upload."}
                                 </EmptyRow>
                             )}
                             {table.pageRows.map((c, i) => {
-                                const venue = getVenue(c.venue);
-                                const slot = getSlot(c.slot);
+                                const allocation = allocationOf(c);
+                                const exam = getExam(c.exam);
+                                const venue = getVenue(allocation?.venue);
+                                const hall = getHall(allocation?.hall);
+                                const slot = getSlot(allocation?.slot);
                                 return (
                                     <tr key={c.id}>
                                         <td>{table.start + i + 1}</td>
                                         <td className="cell-code">{c.register_number}</td>
                                         <td className="cell-strong">{c.name}</td>
-                                        <td>{getExam(c.exam)?.exam_name || "-"}</td>
+                                        <td className="candidate-exam-cell" title={exam?.exam_name || ""}>{exam?.exam_name || "-"}</td>
                                         <td className="candidate-venue-cell">
-                                            {venue?.venue_name || "-"}
-                                            <small>{venue?.venue_code || ""}</small>
+                                            {venue ? venue.venue_name : <Badge color="orange">Not allocated</Badge>}
                                         </td>
-                                        <td>{slot ? `${formatDate(slot.date)} (${weekday(slot.date)})` : "-"}</td>
-                                        <td className="candidate-slot-cell">
-                                            {slot ? (
-                                                <>
-                                                    <div>{slot.slot_name}</div>
-                                                    <small>{formatTime(slot.start_time)} – {formatTime(slot.end_time)}</small>
-                                                </>
-                                            ) : "-"}
+                                        <td>{hall ? hall.hall_no : "-"}</td>
+                                        <td className="text-nowrap">{slot ? formatDate(slot.date) : "-"}</td>
+                                        <td className="candidate-slot-cell text-nowrap">
+                                            {slot ? `${slot.slot_name} (${formatTimeRange(slot.start_time, slot.end_time)})` : "-"}
                                         </td>
-                                        <ActionButtons onView={() => setViewing(c)} onEdit={() => openForm(c)} onDelete={() => setDeleting(c)} />
+                                        <ActionButtons onView={() => setViewing(c)} onEdit={() => openEdit(c)} onDelete={() => setDeleting(c)} />
                                     </tr>
                                 );
                             })}
@@ -373,7 +455,7 @@ export default function Candidates() {
 
             {/* Add / Edit Candidate Modal */}
             <Modal show={Boolean(form)} onClose={() => setForm(null)} onSubmit={submit} size="lg"
-                title={form?.id ? "Edit Candidate" : "New Candidate"} subtitle="Enter the candidate details and allocation."
+                title={form?.id ? "Edit Candidate" : "New Candidate"} subtitle="Candidate details, then where and when they write the exam."
                 footer={(
                     <>
                         <button type="button" className="btn btn-light" onClick={() => setForm(null)}>Cancel</button>
@@ -387,68 +469,87 @@ export default function Candidates() {
 
                         <div className="crud-form-row mb-3">
                             <Field label="Candidate Name" id="candidateName" required error={errors.name} className="">
-                                <input type="text" id="candidateName" className={`form-control${errors.name ? " is-invalid" : ""}`}
+                                <input type="text" id="candidateName" className={inputClass("form-control", "name")}
                                     placeholder="Enter full name" maxLength={150} value={form.name} onChange={e => update("name", e.target.value)} />
                             </Field>
-                            <Field label="Register Number" id="candidateRegister" required error={errors.register_number} hint="Exactly 12 characters." className="">
-                                <input type="text" id="candidateRegister" className={`form-control${errors.register_number ? " is-invalid" : ""}`}
-                                    placeholder="e.g. TN123SSC0001" maxLength={12} autoComplete="off"
+                            <Field label="Father's Name" id="candidateFather" error={errors.father_name} className="">
+                                <input type="text" id="candidateFather" className={inputClass("form-control", "father_name")}
+                                    placeholder="Enter father's name" maxLength={150} value={form.father_name} onChange={e => update("father_name", e.target.value)} />
+                            </Field>
+                        </div>
+
+                        <div className="crud-form-row mb-3">
+                            <Field label="Register Number" id="candidateRegister" required error={errors.register_number} className="">
+                                <input type="text" id="candidateRegister" className={inputClass("form-control", "register_number")}
+                                    placeholder="e.g. 0301076138" maxLength={MAX_REGISTER_LENGTH} autoComplete="off"
                                     value={form.register_number} onChange={e => update("register_number", e.target.value)} />
                             </Field>
+                            <Field label="Application Number" id="candidateApplication" error={errors.application_number} className="">
+                                <input type="text" id="candidateApplication" className={inputClass("form-control", "application_number")}
+                                    placeholder="e.g. 2230043719" maxLength={50} autoComplete="off"
+                                    value={form.application_number} onChange={e => update("application_number", e.target.value)} />
+                            </Field>
                         </div>
 
-                        <div className="candidate-form-row-3 mb-3">
-                            <Field label="Age" id="candidateAge" required error={errors.age} className="">
-                                <input type="number" id="candidateAge" className={`form-control${errors.age ? " is-invalid" : ""}`}
-                                    placeholder="Age" min="1" max="100" value={form.age} onChange={e => update("age", e.target.value)} />
-                            </Field>
-                            <Field label="Gender" id="candidateGender" required error={errors.gender} className="">
-                                <select id="candidateGender" className={`form-select${errors.gender ? " is-invalid" : ""}`}
-                                    value={form.gender} onChange={e => update("gender", e.target.value)}>
-                                    <option value="">Select</option>
-                                    <option value="Male">Male</option>
-                                    <option value="Female">Female</option>
-                                    <option value="Other">Other</option>
-                                </select>
-                            </Field>
-                            <Field label="Post" id="candidatePost" required error={errors.post} className="">
-                                <input type="text" id="candidatePost" className={`form-control${errors.post ? " is-invalid" : ""}`}
-                                    placeholder="e.g. Assistant" maxLength={150} value={form.post} onChange={e => update("post", e.target.value)} />
-                            </Field>
-                        </div>
+                        <Field label="Address" id="candidateAddress" error={errors.address}>
+                            <textarea id="candidateAddress" className={inputClass("form-control", "address")} rows={2}
+                                placeholder="Candidate's address" value={form.address} onChange={e => update("address", e.target.value)} />
+                        </Field>
 
                         <Field label="Photo" id="candidatePhoto" error={errors.photo}
-                            hint={form.photoFile ? form.photoFile.name : "JPG, PNG or WEBP · max 5 MB"}>
-                            <input type="file" id="candidatePhoto" className="form-control form-control-sm" accept="image/jpeg,image/png,image/webp"
-                                onChange={e => update("photoFile", e.target.files[0] || null)} />
+                            hint={form.hasPhoto
+                                ? `A photo is already uploaded. Choose a file only to replace it. ${PHOTO_HINT}`
+                                : PHOTO_HINT}>
+                            <input type="file" id="candidatePhoto" className="form-control form-control-sm"
+                                accept="image/jpeg,image/png,image/webp" onChange={onPhotoSelected} />
                         </Field>
 
                         <p className="candidate-form-section">Exam Allocation</p>
 
-                        <Field label="Exam" id="candidateExam" required error={errors.exam}>
-                            <ExamSelect id="candidateExam" exams={exams} value={form.exam} onChange={v => update("exam", v)} placeholder="Select Exam" invalid={errors.exam} />
-                        </Field>
-                        <Field label="Date" id="candidateDate" required error={errors.date}>
-                            <DateSelect id="candidateDate" exam={formExam} examSlots={formExamSlots} value={form.date} onChange={v => update("date", v)} placeholder="Select Date" invalid={errors.date} />
-                        </Field>
-                        <Field label="Exam Slot" id="candidateSlot" required error={errors.slot}>
-                            <SlotSelect id="candidateSlot" examId={form.exam} date={form.date} examSlots={formExamSlots} value={form.slot} onChange={v => update("slot", v)} placeholder="Select Slot" invalid={errors.slot} />
-                        </Field>
-                        <Field label="Venue" id="candidateVenue" required error={errors.venue} className="">
-                            <VenueSelect id="candidateVenue" venues={venues.filter(v => v.is_active || sameId(v.id, form.venue))}
-                                value={form.venue} onChange={v => update("venue", v)} placeholder="Select Venue" invalid={errors.venue} />
-                        </Field>
+                        <div className="crud-form-row mb-3">
+                            <Field label="Exam" id="candidateExam" required error={errors.exam} hint={examDateHint} className="">
+                                <LabeledSelect id="candidateExam" items={formExams} label={examLabel} value={form.exam}
+                                    onChange={v => update("exam", v)} placeholder="Select Exam" invalid={errors.exam} />
+                            </Field>
+                            <Field label="Session" id="candidateSlot" required error={errors.slot} className="">
+                                {form.exam ? (
+                                    <LabeledSelect id="candidateSlot" items={formExamSlots} label={sessionLabel} value={form.slot}
+                                        onChange={v => update("slot", v)} invalid={errors.slot} disabled={!formExamSlots.length}
+                                        placeholder={formExamSlots.length ? "Select Session" : "No sessions — add one on Exam Slots"} />
+                                ) : (
+                                    <select id="candidateSlot" className="form-select" disabled value="">
+                                        <option value="">Select Exam First</option>
+                                    </select>
+                                )}
+                            </Field>
+                        </div>
+
+                        <div className="crud-form-row">
+                            <Field label="Venue" id="candidateVenue" required error={errors.venue} className="">
+                                <LabeledSelect id="candidateVenue" items={formVenues} label={venueLabel} value={form.venue}
+                                    onChange={v => update("venue", v)} placeholder="Select Venue" invalid={errors.venue} />
+                            </Field>
+                            <Field label="Hall Number" id="candidateHall" required error={errors.hall}
+                                hint="Pick an existing hall or type a new number." className="">
+                                <input type="text" id="candidateHall" className={inputClass("form-control", "hall")} list="candidateHallOptions"
+                                    placeholder={form.venue ? "e.g. 010" : "Select Venue First"} maxLength={50} autoComplete="off"
+                                    disabled={!form.venue} value={form.hall} onChange={e => update("hall", e.target.value)} />
+                                <datalist id="candidateHallOptions">
+                                    {formHalls.map(h => <option key={h.id} value={h.hall_no} />)}
+                                </datalist>
+                            </Field>
+                        </div>
                     </div>
                 )}
             </Modal>
 
             {/* View Candidate Modal: photo left, details right */}
             <Modal show={Boolean(viewing)} onClose={() => setViewing(null)} size="lg"
-                title={viewing?.name} subtitle={viewing?.register_number}
+                title={viewing?.name} subtitle={viewing ? `Register No. ${viewing.register_number}` : ""}
                 footer={(
                     <>
                         <button type="button" className="btn btn-light" onClick={() => setViewing(null)}>Close</button>
-                        <button type="button" className="btn btn-primary" onClick={() => openForm(viewing)}>
+                        <button type="button" className="btn btn-primary" onClick={() => openEdit(viewing)}>
                             <i className="bi bi-pencil" /> Edit
                         </button>
                     </>
@@ -466,19 +567,19 @@ export default function Candidates() {
                                 )}
                         </div>
                         <dl className="cand-view-details">
-                            {[
-                                ["Candidate Name", viewing.name],
-                                ["Register Number", viewing.register_number],
-                                ["Age", viewing.age != null ? `${viewing.age} yrs` : "-"],
-                                ["Gender", viewing.gender || "-"],
-                                ["Post", viewing.post || "-"],
-                                ["Exam", viewExam ? `${viewExam.exam_name} (${viewExam.exam_code})` : "-"],
-                                ["Exam Slot", viewSlot ? slotLabel(viewSlot) : "-"],
-                                ["Venue", viewVenue ? `${viewVenue.venue_name} (${viewVenue.venue_code})` : "-"]
-                            ].map(([label, value]) => (
-                                <Fragment key={label}>
-                                    <dt>{label}</dt>
-                                    <dd>{value}</dd>
+                            {viewDetails.map(([label, value], i) => (
+                                <Fragment key={i}>
+                                    {label === "section" ? (
+                                        <>
+                                            <dt className="cand-view-section">{value}</dt>
+                                            <dd className="cand-view-section" />
+                                        </>
+                                    ) : (
+                                        <>
+                                            <dt>{label}</dt>
+                                            <dd>{value ? value : <span className="cand-no-data">No data</span>}</dd>
+                                        </>
+                                    )}
                                 </Fragment>
                             ))}
                         </dl>
@@ -488,23 +589,10 @@ export default function Candidates() {
 
             <DeleteModal show={Boolean(deleting)} onClose={() => setDeleting(null)} onConfirm={confirmDelete}
                 name={deleting ? `${deleting.name} (${deleting.register_number})` : ""} confirmLabel="Delete Candidate" busy={busy}
-                warning="Their attendance records will also be removed." />
+                warning="Their allocation is removed too. Candidates with attendance already marked cannot be deleted." />
 
             <BulkUploadModal show={bulkOpen} onClose={() => setBulkOpen(false)}
-                title="Bulk Upload Candidates" subtitle="Import many candidates for one exam slot from an Excel file."
-                noun="candidate" templateFile="candidate_upload_template.xlsx" templateSheet="Candidates"
-                columns={["register_number", "name", "age", "gender", "post"]} optionalColumns={["venue_code"]}
-                formatHint="Register number: exactly 12 characters. Gender: Male / Female / Other. venue_code (optional) overrides the default venue for that row."
-                sampleRows={[
-                    ["TN123SSC0001", "Ravi Kumar", 25, "Male", "Assistant", ""],
-                    ["TN123SSC0002", "Priya S", 24, "Female", "Assistant", ""]
-                ]}
-                raw={false} validate={validateBulk} submit={payload => createItem("candidates", payload)} onComplete={reload}
-                ready={bulkReady} onNotReady={showBulkAllocationErrors}>
-                <BulkAllocation exams={exams.filter(e => e.is_active)} venues={venues.filter(v => v.is_active)}
-                    filter={bulkFilter} venue={bulkVenue} errors={bulkErrors}
-                    setVenue={v => { setBulkVenue(v); setBulkErrors(e => ({ ...e, venue: "" })); }} />
-            </BulkUploadModal>
+                {...candidateBulkProps({ exams, candidates, onComplete: reload })} />
         </div>
     );
 }

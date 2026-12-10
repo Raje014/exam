@@ -61,6 +61,28 @@ export function SlotSelect({ examId, date, examSlots, value, onChange, placehold
     );
 }
 
+// Every session of the chosen exam, like "FN (09:30 am – 12:30 pm)". Exams have a single date
+// now, so there is no Date step: picking the exam is enough to list its slots.
+export function ExamSlotSelect({ examId, examSlots, value, onChange, placeholder = "All Slots", id, invalid, title }) {
+    if (!examId) {
+        return (
+            <select id={id} className="form-select" disabled value="" title={title}>
+                <option value="">{placeholder === "All Slots" ? "All Slots" : "Select Exam First"}</option>
+            </select>
+        );
+    }
+    const sorted = [...examSlots].sort((a, b) => compareValues(`${a.date} ${a.start_time}`, `${b.date} ${b.start_time}`));
+    return (
+        <select id={id} className={`form-select${invalid ? " is-invalid" : ""}`} value={value} title={title}
+            disabled={!sorted.length} onChange={e => onChange(e.target.value)}>
+            <option value="">{sorted.length ? placeholder : "No slots for this exam"}</option>
+            {sorted.map(s => (
+                <option key={s.id} value={s.id}>{s.slot_name} ({formatTime(s.start_time)} – {formatTime(s.end_time)})</option>
+            ))}
+        </select>
+    );
+}
+
 export function VenueSelect({ venues, value, onChange, placeholder = "All Venues", id, invalid }) {
     return (
         <select id={id} className={`form-select${invalid ? " is-invalid" : ""}`} value={value} onChange={e => onChange(e.target.value)}>

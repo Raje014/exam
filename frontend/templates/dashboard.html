@@ -17,7 +17,7 @@
         <h4>Dashboard Overview</h4>
         <p>
             Welcome back, {{ request.user.username }}.
-            Here's your overview.
+            Here's an overview.
         </p>
     </div>
 
@@ -40,7 +40,7 @@
                 </div>
             </div>
             <h3>{{ total_exams }}</h3>
-            <p>Total examinations created</p>
+            <p>Total examinations</p>
         </div>
     </div>
 
@@ -53,7 +53,7 @@
                 </div>
             </div>
             <h3>{{ total_venues }}</h3>
-            <p>Registered examination venues</p>
+            <p>Registered venues</p>
         </div>
     </div>
 
@@ -79,7 +79,7 @@
                 </div>
             </div>
             <h3>{{ total_candidates }}</h3>
-            <p>Total registered candidates</p>
+            <p>Total candidates</p>
         </div>
     </div>
 
@@ -89,7 +89,7 @@
 <!-- SECONDARY STATISTICS -->
 <div class="row g-3 dashboard-secondary">
 
-    <div class="col-6 col-md-3">
+    <!-- <div class="col-6 col-md-3">
         <div class="secondary-stat-card">
             <div class="stat-icon blue">
                 <i class="bi bi-calendar-event"></i>
@@ -123,9 +123,9 @@
                 <h5>{{ total_centers }}</h5>
             </div>
         </div>
-    </div>
+    </div> -->
 
-    <div class="col-6 col-md-3">
+    <!-- <div class="col-6 col-md-3">
         <div class="secondary-stat-card">
             <div class="stat-icon orange">
                 <i class="bi bi-door-open"></i>
@@ -135,7 +135,7 @@
                 <h5>{{ total_halls }}</h5>
             </div>
         </div>
-    </div>
+    </div> -->
 
 </div>
 
@@ -148,7 +148,7 @@
     </div>
 </div>
 
-<div class="row g-3 dashboard-quick-actions">
+<!-- <div class="row g-3 dashboard-quick-actions">
 
     <div class="col-12 col-sm-6 col-xl-3">
         <a href="/exams/" class="quick-action-card">
@@ -197,6 +197,73 @@
             <div class="quick-action-content">
                 <h6>Assign Invigilator</h6>
                 <p>Map venue and slot</p>
+            </div>
+            <i class="bi bi-arrow-up-right quick-arrow"></i>
+        </a>
+    </div>
+
+</div> -->
+
+<!-- Invigilator Bulk Upload Modal -->
+{% include "partials/bulk_upload_modal.html" with bulk_title="Bulk Upload Invigilators" bulk_subtitle="Upload multiple invigilators using an Excel file." %}
+
+<!-- Candidate Bulk Upload Modal -->
+{% include "partials/bulk_upload_modal.html" with bulk_title="Bulk Upload Candidates" bulk_subtitle="Candidate rows create or reuse the exam, venue, and session slot automatically." %}
+
+
+<div class="row g-3 dashboard-quick-actions">
+
+    <!-- Bulk Upload Invigilators -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <a href="javascript:void(0)" class="quick-action-card" id="openInvigilatorBulkUploadBtn">
+            <div class="stat-icon purple">
+                <i class="bi bi-people"></i>
+            </div>
+            <div class="quick-action-content">
+                <h6>Bulk Upload Invigilators</h6>
+                <p>Import multiple invigilators using Excel</p>
+            </div>
+            <i class="bi bi-arrow-up-right quick-arrow"></i>
+        </a>
+    </div>
+
+    <!-- Bulk Upload Candidates -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <a href="javascript:void(0)" class="quick-action-card" id="openCandidateBulkUploadBtn">
+            <div class="stat-icon green">
+                <i class="bi bi-file-earmark-spreadsheet"></i>
+            </div>
+            <div class="quick-action-content">
+                <h6>Bulk Upload Candidates</h6>
+                <p>Import candidates and their allocations</p>
+            </div>
+            <i class="bi bi-arrow-up-right quick-arrow"></i>
+        </a>
+    </div>
+
+    <!-- Assign Invigilators -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <a href="/invigilator-assignments/" class="quick-action-card">
+            <div class="stat-icon blue">
+                <i class="bi bi-diagram-3"></i>
+            </div>
+            <div class="quick-action-content">
+                <h6>Assign Invigilators</h6>
+                <p>Allocate venues, slots and halls</p>
+            </div>
+            <i class="bi bi-arrow-up-right quick-arrow"></i>
+        </a>
+    </div>
+
+    <!-- Push Candidates -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <a href="/push-candidates/" class="quick-action-card">
+            <div class="stat-icon orange">
+                <i class="bi bi-send"></i>
+            </div>
+            <div class="quick-action-content">
+                <h6>Push Candidates</h6>
+                <p>Release candidates for attendance</p>
             </div>
             <i class="bi bi-arrow-up-right quick-arrow"></i>
         </a>

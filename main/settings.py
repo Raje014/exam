@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'frontend',
     'rest_framework',
     'rest_framework_simplejwt',
+    "drf_spectacular",
 ]
 
 MIDDLEWARE = [
@@ -143,6 +144,19 @@ MAILERS = {
     'default': {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
+}
+
+# swagger settings
+REST_FRAMEWORK = {
+    # Keep your existing DRF settings
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Exam Management API",
+    "DESCRIPTION": "API documentation for the Exam Invigilation System",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
 }
 
 # session configuration

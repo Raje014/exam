@@ -252,6 +252,7 @@ button {
 .topbar {
     height: 76px;
     background: var(--white);
+    /* background:  #424b5d; */
     border-bottom: 1px solid var(--border);
     display: flex;
     align-items: center;

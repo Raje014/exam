@@ -22,7 +22,7 @@
                     </div>
                 </div>
 
-                <div class="bulk-step">
+                <!-- <div class="bulk-step">
                     <div class="bulk-step-number">2</div>
                     <div class="bulk-step-body">
                         <strong>Upload the file</strong>
@@ -33,6 +33,56 @@
                         </label>
                         <input type="file" id="bulkFile" accept=".xlsx,.xls" hidden>
                         <small id="bulkFileError" class="crud-field-error"></small>
+                    </div>
+                    <div id="bulkZipSection" class="mt-3" hidden>
+                        <strong>Upload candidate photos (ZIP)</strong>
+                        <p class="text-muted small mb-2">
+                            Each photo filename must match the candidate's register number.
+                            Supported formats: JPG, JPEG, PNG, WEBP. Maximum 5 MB per photo.
+                        </p>
+
+                        <label class="bulk-dropzone" for="bulkZipFile" id="bulkZipDropzone">
+                            <i class="bi bi-file-earmark-zip"></i>
+                            <span id="bulkZipFileName">Choose or drop a ZIP file</span>
+                        </label>
+
+                        <input type="file" id="bulkZipFile" accept=".zip" hidden>
+                        <small id="bulkZipError" class="crud-field-error"></small>
+                    </div>
+                </div> -->
+
+                <div class="bulk-step">
+                    <div class="bulk-step-number">2</div>
+
+                    <div class="bulk-step-body">
+                        <strong>Upload the file</strong>
+                        <p>Every row is checked before anything is saved. Only valid rows are uploaded.</p>
+
+                        <!-- Excel upload -->
+                        <label class="bulk-dropzone" for="bulkFile" id="bulkDropzone">
+                            <i class="bi bi-file-earmark-spreadsheet"></i>
+                            <span id="bulkFileName">Click to choose or drop an Excel file (.xlsx, .xls)</span>
+                        </label>
+
+                        <input type="file" id="bulkFile" accept=".xlsx,.xls" hidden>
+                        <small id="bulkFileError" class="crud-field-error"></small>
+
+                        <!-- ZIP upload -->
+                        <div id="bulkZipSection" class="mt-3" hidden>
+                            <strong>Upload candidate photos (ZIP)</strong>
+                            <p class="text-muted small mb-2">
+                                Each photo filename must match the candidate's register number.
+                                Supported formats: JPG, JPEG, PNG, WEBP. Maximum 5 MB per photo.
+                            </p>
+
+                            <label class="bulk-dropzone" for="bulkZipFile" id="bulkZipDropzone">
+                                <i class="bi bi-file-earmark-zip"></i>
+                                <span id="bulkZipFileName">Choose or drop a ZIP file</span>
+                            </label>
+
+                            <input type="file" id="bulkZipFile" accept=".zip" hidden>
+                            <small id="bulkZipError" class="crud-field-error"></small>
+                        </div>
                     </div>
                 </div>
 

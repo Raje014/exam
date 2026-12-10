@@ -12,6 +12,16 @@ export function PageHeading({ title, description, children }) {
     );
 }
 
+// Count pill for the page heading, sized to sit level with the header buttons.
+export function HeadingCount({ value, label, icon = "bi-collection" }) {
+    return (
+        <span className="heading-count">
+            <i className={`bi ${icon}`} />
+            <strong>{value}</strong> {label}
+        </span>
+    );
+}
+
 // items: [{ label, value, icon, color }]
 export function StatCards({ items, className = "" }) {
     return (
@@ -48,7 +58,7 @@ export function FilterGroup({ label, id, children, hidden }) {
     );
 }
 
-export function ResetButton({ onClick, className = "btn-light" }) {
+export function ResetButton({ onClick, className = "btn-reset" }) {
     return (
         <div className="filter-actions">
             <button type="button" className={`btn ${className}`} onClick={onClick}>

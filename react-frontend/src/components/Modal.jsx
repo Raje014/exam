@@ -56,7 +56,7 @@ export default function Modal({
 }
 
 // Delete confirmation (the .delete-modal-* dialog used on every CRUD page)
-export function DeleteModal({ show, onClose, onConfirm, name, prefix = "Are you sure you want to delete", warning, blocked, confirmLabel = "Delete", busy = false }) {
+export function DeleteModal({ show, onClose, onConfirm, name, prefix = "Are you sure you want to delete", warning, blocked, confirmLabel = "Delete", busy = false, busyLabel = "Deleting...", disabled = false }) {
     return (
         <Modal show={show} onClose={onClose} bare dialogClassName="delete-modal-dialog" contentClassName="delete-modal-content">
             <div className="delete-modal-close">
@@ -70,8 +70,8 @@ export function DeleteModal({ show, onClose, onConfirm, name, prefix = "Are you 
             </div>
             <div className="delete-modal-footer">
                 <button type="button" className="btn btn-light" onClick={onClose}>Cancel</button>
-                <button type="button" className="btn btn-danger" disabled={Boolean(blocked) || busy} onClick={onConfirm}>
-                    {busy ? "Deleting..." : <><i className="bi bi-trash3" /> {confirmLabel}</>}
+                <button type="button" className="btn btn-danger" disabled={Boolean(blocked) || busy || disabled} onClick={onConfirm}>
+                    {busy ? busyLabel : <><i className="bi bi-trash3" /> {confirmLabel}</>}
                 </button>
             </div>
         </Modal>

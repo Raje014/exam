@@ -6,16 +6,27 @@ import { useToast } from "../context/ToastContext";
 import useTable from "../hooks/useTable";
 import useExamSlotFilter from "../hooks/useExamSlotFilter";
 import Modal from "../components/Modal";
-import { Badge, EmptyRow, Pagination, SearchRow, SortHeader } from "../components/Table";
-import { CardHeading, FilterGroup, PageHeading, ResetButton, StatCards } from "../components/PageParts";
-import { DateSelect, ExamSelect, SlotSelect } from "../components/ExamSlotSelects";
-import {
-    capitalize, compareValues, formatDate, formatDateTime, formatTime, plural, sameId,
-    slotSchedule, SLOT_SCHEDULE_BADGE, todayISO, weekday
-} from "../utils/format";
+import { Badge, EmptyRow, Pagination, SearchBox, SortHeader } from "../components/Table";
+import { CardHeading, PageHeading, ResetButton, StatCards } from "../components/PageParts";
+import { ExamSelect } from "../components/ExamSlotSelects";
+import { compareValues, formatDate, formatDateTime, formatTime, plural, sameId, todayISO, weekday } from "../utils/format";
 
 const STATUS_ORDER = { pending: 0, released: 1, empty: 2 };
 const hasNoPhoto = c => !c.photo;
+
+// "completed" only when the mobile app has submitted the slot (ExamSlot.status); never worked out from the date.
+function scheduleOf(slot, today) {
+    if (slot.status === "COMPLETED") return "completed";
+    if (slot.date === today) return "today";
+    return slot.date > today ? "upcoming" : "active";
+}
+
+const SCHEDULE_BADGE = {
+    today: { color: "orange", label: "Today" },
+    upcoming: { color: "blue", label: "Upcoming" },
+    active: { color: "orange", label: "Active" },
+    completed: { color: "green", label: "Completed" }
+};
 
 const slotText = slot => `${formatDate(slot.date)} (${weekday(slot.date)}) · ${slot.slot_name} (${formatTime(slot.start_time)} – ${formatTime(slot.end_time)})`;
 
@@ -29,8 +40,9 @@ function CountLink({ count, icon, title, to }) {
 }
 
 export default function PushCandidates() {
-    const { exams, slots, venues, candidates, assignments, releases } = useData();
-    const { loading, error, reload } = useCollections(["exams", "slots", "venues", "candidates", "assignments", "releases"]);
+    const { slots, venues, candidates, allocations, assignments, releases, ...data } = useData();
+    const { loading, error, reload } = useCollections(["exams", "slots", "venues", "candidates", "allocations", "assignments", "releases"]);
+    const exams = useMemo(() => [...data.exams].sort((a, b) => compareValues(a.exam_name, b.exam_name)), [data.exams]);
     const toast = useToast();
     const today = todayISO();
 
@@ -43,50 +55,66 @@ export default function PushCandidates() {
     const [pushing, setPushing] = useState(false);
 
     // One row per exam slot: its candidates, venues, invigilators and release status.
-    const allRows = useMemo(() => slots.map(slot => {
-        const slotCandidates = candidates.filter(c => sameId(c.slot, slot.id));
-        const slotAssignments = assignments.filter(a => sameId(a.slot, slot.id) && a.is_active);
-        const venueIds = [...new Set(slotCandidates.map(c => String(c.venue)))];
-        const release = releases.find(r => sameId(r.slot, slot.id) && sameId(r.exam, slot.exam) && r.is_released);
-        return {
-            id: slot.id,
-            slot,
-            exam: exams.find(e => sameId(e.id, slot.exam)),
-            candidates: slotCandidates,
-            assignments: slotAssignments,
-            venueIds,
-            unstaffed: venueIds.filter(vid => !slotAssignments.some(a => sameId(a.venue, vid))),
-            invigilatorCount: new Set(slotAssignments.map(a => String(a.invigilator))).size,
-            release,
-            status: !slotCandidates.length ? "empty" : release ? "released" : "pending"
-        };
-    }), [slots, candidates, assignments, releases, exams]);
+    // A slot's candidates come from its active CandidateAllocations (candidate -> slot, venue, hall).
+    const allRows = useMemo(() => {
+        const candidateById = new Map(candidates.map(c => [String(c.id), c]));
+        const activeAllocations = allocations.filter(a => a.is_active);
+        return slots.map(slot => {
+            const slotCandidates = activeAllocations
+                .filter(a => sameId(a.slot, slot.id))
+                .map(a => ({
+                    ...(candidateById.get(String(a.candidate)) || { id: a.candidate }),
+                    allocation_id: a.id,
+                    venue: a.venue,
+                    hall: a.hall
+                }));
+            const slotAssignments = assignments.filter(a => sameId(a.slot, slot.id) && a.is_active);
+            const venueIds = [...new Set(slotCandidates.map(c => String(c.venue)))];
+            const release = releases.find(r => sameId(r.slot, slot.id) && sameId(r.exam, slot.exam) && r.is_released);
+            return {
+                id: slot.id,
+                slot,
+                exam: exams.find(e => sameId(e.id, slot.exam)),
+                candidates: slotCandidates,
+                assignments: slotAssignments,
+                venueIds,
+                unstaffed: venueIds.filter(vid => !slotAssignments.some(a => sameId(a.venue, vid))),
+                invigilatorCount: new Set(slotAssignments.map(a => String(a.invigilator))).size,
+                release,
+                status: !slotCandidates.length ? "empty" : release ? "released" : "pending"
+            };
+        });
+    }, [slots, candidates, allocations, assignments, releases, exams]);
 
     const rows = useMemo(() => allRows.filter(r => {
         if (!filter.matchesSlot(r.slot)) return false;
         if (statusFilter && r.status !== statusFilter) return false;
-        if (scheduleFilter && slotSchedule(r.slot, today) !== scheduleFilter) return false;
+        if (scheduleFilter && scheduleOf(r.slot, today) !== scheduleFilter) return false;
         return true;
     }), [allRows, filter, statusFilter, scheduleFilter, today]);
 
-    const searchText = useCallback(r => `${r.exam?.exam_name} ${r.exam?.exam_code} ${r.slot.slot_name} ${r.slot.date} ${formatDate(r.slot.date)}`, []);
+    const searchText = useCallback(r => [r.exam?.exam_name, r.exam?.exam_code, r.slot.slot_name,
+        r.slot.date, formatDate(r.slot.date), r.exam?.exam_date].join(" "), []);
     const sortValue = useCallback((r, field) => ({
         exam: r.exam?.exam_name,
         slot: `${r.slot.date} ${r.slot.start_time}`,
         candidates: r.candidates.length,
         venues: r.venueIds.length,
         invigilators: r.invigilatorCount,
-        status: STATUS_ORDER[r.status]
-    })[field], []);
-    const table = useTable(rows, { searchText, sortValue });
+        status: STATUS_ORDER[r.status],
+        schedule: ["today", "active", "upcoming", "completed"].indexOf(scheduleOf(r.slot, today))
+    })[field], [today]);
+    const table = useTable(rows, { searchText, sortValue, initialSort: { field: "slot", direction: "asc" } });
 
     const released = allRows.filter(r => r.status === "released");
+    const isFiltered = Boolean(filter.examId || statusFilter || scheduleFilter || table.search);
 
     const resetFilters = () => {
         filter.reset();
         setStatusFilter("");
         setScheduleFilter("");
         table.setSearch("");
+        table.resetSort();
     };
 
     const push = async () => {
@@ -132,38 +160,26 @@ export default function PushCandidates() {
             ]} /> */}
 
             <div className="crud-card">
-                <CardHeading title="Release Overview" description="Every exam slot with its candidates, venues and invigilators." count={plural(slots.length, "slot")} />
+                {/* <CardHeading title="Release Overview" description="Every exam slot with its candidates, venues and invigilators." count={plural(slots.length, "slot")} /> */}
 
-                <div className="crud-filters crud-filters-5">
-                    <FilterGroup label="Exam" id="examFilter">
-                        <ExamSelect id="examFilter" exams={exams} value={filter.examId} onChange={filter.setExam} />
-                    </FilterGroup>
-                    <FilterGroup label="Date" id="dateFilter">
-                        <DateSelect id="dateFilter" exam={filter.exam} examSlots={filter.examSlots} value={filter.date} onChange={filter.setDate} />
-                    </FilterGroup>
-                    <FilterGroup label="Slot" id="slotFilter">
-                        <SlotSelect id="slotFilter" examId={filter.examId} date={filter.date} examSlots={filter.examSlots} value={filter.slotId} onChange={filter.setSlot} />
-                    </FilterGroup>
-                    <FilterGroup label="Release Status" id="statusFilter">
-                        <select id="statusFilter" className="form-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-                            <option value="">All</option>
-                            <option value="pending">Pending</option>
-                            <option value="released">Released</option>
-                            <option value="empty">No candidates</option>
-                        </select>
-                    </FilterGroup>
-                    <FilterGroup label="Schedule" id="scheduleFilter">
-                        <select id="scheduleFilter" className="form-select" value={scheduleFilter} onChange={e => setScheduleFilter(e.target.value)}>
-                            <option value="">All</option>
-                            <option value="today">Today</option>
-                            <option value="upcoming">Upcoming</option>
-                            <option value="completed">Completed</option>
-                        </select>
-                    </FilterGroup>
+                <div className="crud-toolbar">
+                    <SearchBox table={table} placeholder="Search exam, session or date..." />
+                    <ExamSelect id="examFilter" exams={exams} value={filter.examId} onChange={filter.setExam} />
+                    <select id="statusFilter" className="form-select" aria-label="Release status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+                        <option value="">All Releases</option>
+                        <option value="pending">Not pushed</option>
+                        <option value="released">Pushed</option>
+                        <option value="empty">No candidates</option>
+                    </select>
+                    <select id="scheduleFilter" className="form-select" aria-label="Schedule" value={scheduleFilter} onChange={e => setScheduleFilter(e.target.value)}>
+                        <option value="">All Schedules</option>
+                        <option value="today">Today</option>
+                        <option value="upcoming">Upcoming</option>
+                        <option value="active">Awaiting submission</option>
+                        <option value="completed">Completed</option>
+                    </select>
                     <ResetButton onClick={resetFilters} />
                 </div>
-
-                <SearchRow table={table} placeholder="Search exam, slot name or date..." />
 
                 <div className="table-responsive crud-table-wrapper">
                     <table className="table crud-table">
@@ -175,31 +191,29 @@ export default function PushCandidates() {
                                 <SortHeader field="candidates" label="Candidates" table={table} />
                                 <SortHeader field="venues" label="Venues" table={table} />
                                 <SortHeader field="invigilators" label="Invigilators" table={table} />
-                                <SortHeader field="status" label="Status" table={table} />
+                                <SortHeader field="schedule" label="Slot Status" table={table} />
+                                <SortHeader field="status" label="Push Status" table={table} />
                                 <th className="text-end">Action</th>
                             </tr>
                         </thead>
                         <tbody>
                             {!table.total && (
-                                <EmptyRow colSpan={8} icon="bi-send">
-                                    {loading ? "Loading exam slots..." : error ? error : slots.length ? "No exam slots match the current filters." : "No exam slots yet."}
+                                <EmptyRow colSpan={9} icon="bi-send">
+                                    {loading ? "Loading exam slots..." : error ? error
+                                        : isFiltered ? "No slots match the current filters." : "No exam slots yet. Create slots on the Exam Slots page."}
                                 </EmptyRow>
                             )}
                             {table.pageRows.map((r, i) => {
-                                const schedule = slotSchedule(r.slot, today);
+                                const schedule = SCHEDULE_BADGE[scheduleOf(r.slot, today)];
                                 const isReleased = r.status === "released";
                                 return (
                                     <tr key={r.id}>
                                         <td>{table.start + i + 1}</td>
                                         <td className="push-exam-cell">
                                             <strong>{r.exam?.exam_name || "-"}</strong>
-                                            <small>{r.exam?.exam_code || ""}</small>
                                         </td>
                                         <td className="push-slot-cell">
-                                            <div>
-                                                {formatDate(r.slot.date)} ({weekday(r.slot.date)})
-                                                <Badge color={SLOT_SCHEDULE_BADGE[schedule]} className="ms-1">{capitalize(schedule)}</Badge>
-                                            </div>
+                                            <div>{formatDate(r.slot.date)} ({weekday(r.slot.date)})</div>
                                             <small>{r.slot.slot_name} · {formatTime(r.slot.start_time)} – {formatTime(r.slot.end_time)}</small>
                                         </td>
                                         <td>
@@ -208,7 +222,7 @@ export default function PushCandidates() {
                                         </td>
                                         <td>
                                             {r.venueIds.length ? (
-                                                <button type="button" className="push-count push-count-btn" title="View venues"
+                                                <button type="button" className="push-count push-count-btn" title="Show venues"
                                                     onClick={() => { setListSearch(""); setListing(r); }}>
                                                     <i className="bi bi-building" /> {r.venueIds.length}
                                                 </button>
@@ -221,6 +235,7 @@ export default function PushCandidates() {
                                                 <small className="push-unstaffed"><i className="bi bi-exclamation-triangle" /> {r.unstaffed.length} venue(s) unstaffed</small>
                                             )}
                                         </td>
+                                        <td><Badge color={schedule.color}>{schedule.label}</Badge></td>
                                         <td className="push-status-cell">
                                             {r.status === "released" && (
                                                 <>
@@ -234,7 +249,7 @@ export default function PushCandidates() {
                                         <td className="text-end">
                                             {r.status === "empty" ? <span className="text-muted small">—</span> : (
                                                 <button type="button" className={`btn btn-sm ${isReleased ? "btn-outline-primary" : "btn-primary"} push-action-btn`}
-                                                    onClick={() => setReviewing(r)}>
+                                                    title={isReleased ? "Review release" : "Review and push"} onClick={() => setReviewing(r)}>
                                                     <i className={`bi ${isReleased ? "bi-eye" : "bi-send"}`} /> {isReleased ? "View" : "Push"}
                                                 </button>
                                             )}

@@ -25,6 +25,16 @@ export function formatTime(value) {
     return date.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
 }
 
+// "06:00 – 07:30 pm"; the am/pm is written once when both ends share it ("11:00 am – 01:00 pm" otherwise).
+export function formatTimeRange(start, end) {
+    if (!start || !end) return formatTime(start || end);
+    const a = formatTime(start).toLowerCase();
+    const b = formatTime(end).toLowerCase();
+    const [aTime, aMer] = a.split(" ");
+    const [, bMer] = b.split(" ");
+    return aMer && aMer === bMer ? `${aTime} – ${b}` : `${a} – ${b}`;
+}
+
 export function formatDateTime(value) {
     if (!value) return "-";
     const date = new Date(value);
@@ -38,9 +48,10 @@ export function weekday(iso) {
     return new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short" });
 }
 
-// Every date from the exam's from_date to to_date.
+// The exam's date(s). Exams now have a single exam_date; from_date/to_date is the old model.
 export function examDates(exam) {
     const dates = [];
+    if (exam?.exam_date) return [exam.exam_date];
     if (!exam?.from_date || !exam?.to_date) return dates;
     const cursor = new Date(`${exam.from_date}T00:00:00`);
     const last = new Date(`${exam.to_date}T00:00:00`);
@@ -82,6 +93,10 @@ export const sameId = (a, b) => String(a) === String(b);
 
 // Exam schedule relative to today: upcoming / ongoing / completed
 export function examSchedule(exam, today = todayISO()) {
+    if (exam.exam_date) {
+        if (exam.exam_date > today) return "upcoming";
+        return exam.exam_date < today ? "completed" : "ongoing";
+    }
     if (exam.from_date > today) return "upcoming";
     if (exam.to_date < today) return "completed";
     return "ongoing";

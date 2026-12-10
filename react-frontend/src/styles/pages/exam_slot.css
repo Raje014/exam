@@ -82,3 +82,25 @@
         flex-wrap: wrap;
     }
 }
+
+
+/* Invigilator submissions column */
+.slot-submit { min-width: 90px; }
+
+.slot-submit-top { font-size: 11px; color: #8a94a6; white-space: nowrap; }
+.slot-submit-top strong { font-size: 12.5px; color: #1f2a44; }
+
+.slot-submit-bar {
+    height: 5px;
+    margin-top: 4px;
+    border-radius: 5px;
+    background: #edf0f5;
+    overflow: hidden;
+}
+
+.slot-submit-bar > div { height: 100%; background: #e5a43b; }
+.slot-submit-bar > div.full { background: #26a269; }
+
+.slot-submit-none { font-size: 11px; color: #98a2b3; white-space: nowrap; }
+
+.crud-badge.red { background: #fff0f0; color: #d34d48; }

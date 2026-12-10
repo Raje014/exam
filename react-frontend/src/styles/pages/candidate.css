@@ -293,3 +293,83 @@ button.candidate-avatar img {
 #candidateTable .crud-action {
     margin-left: 3px;
 }
+
+/* =========================================
+   Candidate table (7 columns) - fits without
+   sideways scrolling; long text is clipped
+========================================= */
+
+#candidateTable {
+    table-layout: fixed;
+    width: 100%;
+    min-width: 900px;
+}
+
+#candidateTable th:nth-child(1) { width: 52px; }    /* S.no */
+#candidateTable th:nth-child(2) { width: 22%; }     /* Candidate */
+#candidateTable th:nth-child(3) { width: 13%; }     /* Register No. */
+#candidateTable th:nth-child(4) { width: 22%; }     /* Exam */
+#candidateTable th:nth-child(5) { width: 18%; }     /* Venue · Hall */
+#candidateTable th:nth-child(6) { width: 14%; }     /* Session */
+#candidateTable th:nth-child(7) { width: 120px; }   /* Actions */
+
+#candidateTable td {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+}
+
+.candidate-person { min-width: 0; }
+.candidate-person-text { min-width: 0; }
+
+.candidate-person-text strong,
+.candidate-person-text small,
+.candidate-exam-cell strong,
+.candidate-exam-cell small,
+.candidate-venue-cell small,
+.candidate-slot-cell div,
+.candidate-slot-cell small,
+.candidate-numbers small {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.candidate-avatar.placeholder {
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.candidate-numbers .cell-code {
+    display: block;
+}
+
+.candidate-numbers small,
+.candidate-exam-cell small {
+    color: #98a2b3;
+    font-size: 11px;
+}
+
+.candidate-exam-cell strong {
+    color: #293548;
+    font-weight: 600;
+}
+
+/* View popup: section headers inside the details grid */
+.cand-view-details dt.cand-view-section {
+    grid-column: 1 / -1;
+    background: #eef3fb;
+    color: #2878df;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    padding: 7px 14px;
+}
+
+.cand-view-details dd.cand-view-section {
+    display: none;
+}
+
+
+.cand-no-data { color: #a0a8b6; font-style: italic; font-size: 12px; }

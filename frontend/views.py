@@ -8,6 +8,7 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required, user_passes_test
 from backend.models import *
 
+
 # csrf token
 @ensure_csrf_cookie
 def csrf_token(request):
@@ -104,117 +105,7 @@ def logout_api(request):
         "message": "Logged out successfully"
     })
     
-
-# @login_required(login_url="/login/")
-# def dashboardPage(request):
-
-#     today = timezone.localdate()
-
-#     # --------------------------------
-#     # CURRENT / UPCOMING EXAM
-#     # --------------------------------
-
-#     current_exam = Exam.objects.filter(
-#         from_date__lte=today,
-#         to_date__gte=today
-#     ).order_by("from_date").first()
-
-#     current_exam_status = "Ongoing"
-
-#     # If no exam is ongoing, get the next upcoming exam
-#     if not current_exam:
-#         current_exam = Exam.objects.filter(
-#             from_date__gt=today
-#         ).order_by("from_date").first()
-
-#         current_exam_status = "Upcoming"
-
-#     # --------------------------------
-#     # CURRENT EXAM COUNTS
-#     # --------------------------------
-
-#     current_exam_posts = 0
-#     current_exam_candidates = 0
-#     current_exam_venues = 0
-
-#     if current_exam:
-
-#         exam_candidates = Candidate.objects.filter(
-#             exam=current_exam
-#         )
-
-#         current_exam_candidates = exam_candidates.count()
-
-#         current_exam_posts = (
-#             exam_candidates
-#             .exclude(post__isnull=True)
-#             .exclude(post__exact="")
-#             .values("post")
-#             .distinct()
-#             .count()
-#         )
-
-#         current_exam_venues = (
-#             exam_candidates
-#             .exclude(venue__isnull=True)
-#             .values("venue_id")
-#             .distinct()
-#             .count()
-#         )
-
-#     # --------------------------------
-#     # LATEST ATTENDANCE RECORDS
-#     # --------------------------------
-
-#     recent_attendance = (
-#         AttendanceVerification.objects.select_related(
-#             "candidate",
-#             "slot",
-#             "slot__exam",
-#             "venue",
-#             "invigilator"
-#         )
-#         .order_by("-verified_at")[:6]
-#     )
-
-#     # --------------------------------
-#     # DASHBOARD CONTEXT
-#     # --------------------------------
-
-#     context = {
-#         "today": today,
-
-#         # Main statistics
-#         "total_exams": Exam.objects.count(),
-#         "total_slots": ExamSlot.objects.count(),
-#         "total_venues": Venue.objects.count(),
-
-#         "total_locations": (
-#             State.objects.count()
-#             + District.objects.count()
-#             + City.objects.count()
-#         ),
-
-#         "total_invigilators": Invigilator.objects.count(),
-#         "total_candidates": Candidate.objects.count(),
-
-#         "active_assignments": InvigilatorAssignment.objects.filter(
-#             is_active=True
-#         ).count(),
-
-#         # Attendance
-#         "recent_attendance": recent_attendance,
-
-#         # Current exam
-#         "current_exam": current_exam,
-#         "current_exam_status": current_exam_status,
-#         "current_exam_posts": current_exam_posts,
-#         "current_exam_candidates": current_exam_candidates,
-#         "current_exam_venues": current_exam_venues,
-#     }
-
-#     return render(request, "dashboard.html", context)
-
+# dashboard
 @login_required(login_url="/login/")
 def dashboardPage(request):
 
