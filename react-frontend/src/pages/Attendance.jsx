@@ -7,7 +7,7 @@ import useExamSlotFilter from "../hooks/useExamSlotFilter";
 import { Badge, EmptyRow, Pagination, SearchBox, SortHeader } from "../components/Table";
 import { PageHeading, ResetButton, StatCards } from "../components/PageParts";
 import { ExamSelect, ExamSlotSelect, VenueSelect } from "../components/ExamSlotSelects";
-import { compareValues, formatDate, formatDateTime, formatTime, weekday } from "../utils/format";
+import { compareValues, formatDate, formatDateTime, formatTimeRange, weekday } from "../utils/format";
 
 const ATTENDANCE_BADGE = { PRESENT: ["green", "Present"], ABSENT: ["red", "Absent"] };
 const METHOD_BADGE = { MATCHED: ["green", "Face Match"], MISMATCH: ["red", "Face Match"], PENDING: ["grey", "Manual"] };
@@ -173,26 +173,20 @@ export default function Attendance() {
                                         <strong>{r.candidate_name || "-"}</strong>
                                         <small className="att-register">{r.register_number || ""}</small>
                                     </td>
-                                    <td className="att-two-line">
-                                        <div>{r.exam_name || "-"}</div>
-                                        {r.exam_code && <small>{r.exam_code}</small>}
+                                    <td>
+                                        <span className="cell-ellipsis" title={r.exam_name || ""}>{r.exam_name || "-"}</span>
                                     </td>
-                                    <td className="att-two-line">
-                                        <span className="att-slot">{r.slot_name || "-"}</span>
-                                        {r.slot_start && <small>{formatTime(r.slot_start)} – {formatTime(r.slot_end)}</small>}
+                                    <td className="text-nowrap">
+                                        {r.slot_name || "-"}
+                                        {r.slot_start && ` (${formatTimeRange(r.slot_start, r.slot_end)})`}
                                     </td>
-                                    <td className="att-two-line">
-                                        <div>{r.slot_date ? formatDate(r.slot_date) : "-"}</div>
-                                        {r.slot_date && <small>{weekday(r.slot_date)}</small>}
+                                    <td className="text-nowrap">
+                                        {r.slot_date ? `${formatDate(r.slot_date)} (${weekday(r.slot_date)})` : "-"}
                                     </td>
-                                    <td className="att-two-line">
-                                        <div>{r.venue_name || "-"}</div>
-                                        {r.hall_no && <small>Hall {r.hall_no}</small>}
+                                    <td>
+                                        <span className="cell-ellipsis" title={r.venue_name || ""}>{r.venue_name || "-"}</span>
                                     </td>
-                                    <td className="att-two-line">
-                                        <div>{r.invigilator_name || "-"}</div>
-                                        <small>{r.invigilator_id || ""}</small>
-                                    </td>
+                                    <td>{r.invigilator_name || "-"}</td>
                                     <td><MapBadge map={ATTENDANCE_BADGE} value={r.attendance_status} /></td>
                                     <td><MapBadge map={METHOD_BADGE} value={r.match_status} /></td>
                                     <td>{formatDateTime(r.verified_at)}</td>

@@ -418,3 +418,54 @@
     .page-fit { height: auto; }
     .map-fit .map-picker-list { max-height: 60vh; }
 }
+
+/* Sidebar sections as dropdowns: the heading toggles its links */
+.nav-heading-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    background: transparent;
+    border: 0;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.nav-heading-toggle:hover {
+    color: #c3cad6;
+}
+
+.nav-heading-caret {
+    font-size: 11px;
+    transition: transform 0.2s ease;
+    transform: rotate(-90deg);
+}
+
+.nav-section.open .nav-heading-caret {
+    transform: rotate(0deg);
+}
+
+.nav-links {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.2s ease;
+}
+
+.nav-section.open .nav-links {
+    grid-template-rows: 1fr;
+}
+
+.nav-links-inner {
+    overflow: hidden;
+    min-height: 0;
+}
+
+.nav-section:not(.open) {
+    margin-bottom: 10px;
+}
+
+/* Icon-only sidebar: headings are hidden, so always show every link */
+.app-layout.sidebar-collapsed .nav-links {
+    grid-template-rows: 1fr;
+}

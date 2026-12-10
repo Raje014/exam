@@ -405,7 +405,7 @@ export default function ExamSlots() {
                                     <tr key={slot.id}>
                                         <td>{table.start + i + 1}</td>
                                         <td className="slot-exam-cell">
-                                            <strong>{exam?.exam_name || "-"}</strong>
+                                            <strong title={exam?.exam_name || ""}>{exam?.exam_name || "-"}</strong>
                                         </td>
                                         <td>{formatDate(slotDate(slot))}</td>
                                         <td><span className="slot-name-pill">{slot.session}</span></td>

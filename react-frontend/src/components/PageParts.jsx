@@ -1,11 +1,26 @@
 // Building blocks shared by every CRUD page (same markup as the Django templates).
+import { useNavigate } from "react-router-dom";
+
+// Back always goes to the Dashboard.
+function BackButton() {
+    const navigate = useNavigate();
+    return (
+        <button type="button" className="page-back-btn" onClick={() => navigate("/dashboard")}
+            title="Back to Dashboard" aria-label="Back to Dashboard">
+            <i className="bi bi-arrow-left" />
+        </button>
+    );
+}
 
 export function PageHeading({ title, description, children }) {
     return (
         <div className="crud-page-heading">
-            <div>
-                <h2>{title}</h2>
-                <p>{description}</p>
+            <div className="crud-page-title">
+                <BackButton />
+                <div>
+                    <h2>{title}</h2>
+                    <p>{description}</p>
+                </div>
             </div>
             {children && <div className="crud-header-actions">{children}</div>}
         </div>

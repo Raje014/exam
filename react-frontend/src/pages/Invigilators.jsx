@@ -34,7 +34,7 @@ function slotLabel(slot) {
 // ============ TAB 2: MAPPING ============
 const isSelectable = conflict => !conflict || conflict.kind === "inactive";
 
-function MappingPanel({ hidden, jump, onChanged }) {
+function MappingPanel({ hidden, onChanged }) {
     const { exams: allExams, slots: allSlots, venues: allVenues, invigilators, assignments } = useData();
     const toast = useToast();
 
@@ -50,14 +50,6 @@ function MappingPanel({ hidden, jump, onChanged }) {
     const [availableOnly, setAvailableOnly] = useState(true);
     const [selected, setSelected] = useState(() => new Set());
     const [assigning, setAssigning] = useState(false);
-
-    // "Map to a venue" from the list: pre-select that invigilator, search for them, show everyone.
-    useEffect(() => {
-        if (!jump) return;
-        setSelected(new Set([String(jump.id)]));
-        setSearch(jump.name || "");
-        setAvailableOnly(false);
-    }, [jump]);
 
     // Exam -> Slot: pick the only slot automatically (each exam has a single date now).
     const { examId, slotId, examSlots, setSlot } = filter;
@@ -221,7 +213,6 @@ export default function Invigilators() {
     const today = todayISO();
     const [params, setParams] = useSearchParams();
     const tab = params.get("tab") === "mapping" ? "mapping" : "list";
-    const [jump, setJump] = useState(null);
 
     const [statusFilter, setStatusFilter] = useState("");
     const [mappingFilter, setMappingFilter] = useState("");
@@ -253,11 +244,6 @@ export default function Invigilators() {
     const onDutyToday = new Set(assignments.filter(a => a.is_active && todaySlotIds.includes(String(a.slot))).map(a => String(a.invigilator))).size;
 
     const switchTab = next => setParams(next === "mapping" ? { tab: "mapping" } : {}, { replace: true });
-
-    const openMapping = inv => {
-        setJump({ id: inv.id, name: inv.name });   // new object each click so the panel re-applies it
-        switchTab("mapping");
-    };
 
     // ---------- Add / edit ----------
     const openForm = (inv = null) => {
@@ -386,7 +372,7 @@ export default function Invigilators() {
                     </div>
 
                     <div className="table-responsive crud-table-wrapper">
-                        <table className="table crud-table">
+                        <table className="table crud-table inv-list-table">
                             <thead>
                                 <tr>
                                     <th>S.no</th>
@@ -429,11 +415,6 @@ export default function Invigilators() {
                                             <td><ActiveBadge active={inv.is_active} /></td>
                                             */}
                                             <td className="text-end">
-                                                {/* Only active invigilators can be mapped */}
-                                                <button type="button" className="crud-action view" title="Map to a venue"
-                                                    disabled={!inv.is_active} onClick={() => openMapping(inv)}>
-                                                    <i className="bi bi-diagram-3" />
-                                                </button>
                                                 <button type="button" className="crud-action edit" title="Edit" onClick={() => openForm(inv)}>
                                                     <i className="bi bi-pencil" />
                                                 </button>
@@ -452,7 +433,7 @@ export default function Invigilators() {
                 </section>
 
                 {/* Kept mounted (like the template's hidden panel) so its choices survive tab switches */}
-                <MappingPanel hidden={tab !== "mapping"} jump={jump} onChanged={reload} />
+                <MappingPanel hidden={tab !== "mapping"} onChanged={reload} />
             </div>
 
             {/* Add / Edit Invigilator Modal */}

@@ -989,7 +989,9 @@ button {
     top: calc(100% + 10px);
     right: 0;
     z-index: 1050;
-    width: 220px;
+    min-width: 100%;
+    width: max-content;
+    max-width: 240px;
     background: #fff;
     border: 1px solid #e6eaf0;
     border-radius: 14px;
@@ -1004,15 +1006,26 @@ button {
 }
 
 .user-card-head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 16px;
-    background: linear-gradient(180deg, #f5f8ff, #fff);
+    padding: 12px 14px;
     border-bottom: 1px solid #f0f2f6;
 }
 
-.user-card-head strong { display: block; font-size: 14px; color: #1f2a44; }
+.user-card-head strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1f2a44;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.user-card-head small {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    color: #8a94a6;
+}
 
 .user-role {
     display: inline-flex;
@@ -1041,7 +1054,7 @@ button {
 .user-card-details dt { font-weight: 500; color: #8a94a6; }
 .user-card-details dd { margin: 0; font-weight: 600; color: #1f2a44; }
 
-.user-card-foot { padding: 8px; border-top: 1px solid #f0f2f6; }
+.user-card-foot { padding: 6px; }
 
 .user-signout {
     width: 100%;
@@ -1052,14 +1065,15 @@ button {
     border: 0;
     border-radius: 8px;
     background: transparent;
-    color: #667085;
+    color: #475467;
     font-size: 12.5px;
-    font-weight: 500;
+    font-weight: 600;
     text-align: left;
     cursor: pointer;
+    transition: background .15s, color .15s;
 }
 
-.user-signout:hover { background: #f5f6f8; color: #1f2a44; }
+.user-signout:hover { background: #fff1f1; color: #d14343; }
 
 .user-logout-confirm { padding: 4px 6px; font-size: 12px; color: #475467; }
 

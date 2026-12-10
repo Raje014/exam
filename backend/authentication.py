@@ -11,7 +11,7 @@ from django.conf import settings
 from datetime import timedelta
 from django.utils import timezone
 
-# generate tokens
+# generate tokens 
 def generate_tokens(invigilator):
 
     now = timezone.now()

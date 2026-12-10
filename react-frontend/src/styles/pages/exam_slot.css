@@ -46,8 +46,13 @@
     white-space: nowrap;
 }
 
+/* Long exam names end in "..." (full name on hover) so the table keeps its width */
 .slot-exam-cell strong {
     display: block;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: #293548;
     font-weight: 600;
 }

@@ -40,6 +40,9 @@ const NAV_SECTIONS = [
     }
 ];
 
+const OPEN_SECTIONS_KEY = "sentry-sidebar-open-sections";
+const sectionOf = path => NAV_SECTIONS.find(s => s.links.some(l => path.startsWith(l.to)))?.heading;
+
 // Same breakpoint as the mobile rules in common.css
 // Top-right account chip: avatar + name; click opens a small card with the
 // user's details. Logout sits quietly inside that card instead of on the bar.
@@ -76,10 +79,10 @@ function UserMenu({ user, onLogout }) {
 
             {open && (
                 <div className="user-card" role="menu">
-                    <dl className="user-card-details">
-                        <div><dt>Username</dt><dd>{name}</dd></div>
-                        <div><dt>Role</dt><dd>{role}</dd></div>
-                    </dl>
+                    <div className="user-card-head">
+                        <strong>{name}</strong>
+                        <small>{role}</small>
+                    </div>
 
                     <div className="user-card-foot">
                         <button type="button" className="user-signout" role="menuitem" onClick={onLogout}>
@@ -107,6 +110,28 @@ export default function MainLayout() {
     const [isMobile, setIsMobile] = useState(() => window.matchMedia(MOBILE_QUERY).matches);
     const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === "1");
     const [mobileOpen, setMobileOpen] = useState(false);
+
+    // Sidebar sections open/close like dropdowns (remembered). The current page's section is always opened.
+    const [openSections, setOpenSections] = useState(() => {
+        try {
+            const saved = JSON.parse(localStorage.getItem(OPEN_SECTIONS_KEY));
+            if (Array.isArray(saved)) return new Set(saved);
+        } catch { /* ignore bad value */ }
+        return new Set(NAV_SECTIONS.map(s => s.heading));
+    });
+    const saveOpenSections = next => {
+        localStorage.setItem(OPEN_SECTIONS_KEY, JSON.stringify([...next]));
+        return next;
+    };
+    const toggleSection = heading => setOpenSections(prev => {
+        const next = new Set(prev);
+        if (next.has(heading)) next.delete(heading); else next.add(heading);
+        return saveOpenSections(next);
+    });
+    useEffect(() => {
+        const current = sectionOf(pathname);
+        if (current) setOpenSections(prev => (prev.has(current) ? prev : saveOpenSections(new Set(prev).add(current))));
+    }, [pathname]);
 
     useEffect(() => {
         document.title = handle.title || "Sentry AI FR Platform";
@@ -161,24 +186,36 @@ export default function MainLayout() {
                     <div className="brand-icon"><i className="bi bi-shield-check" /></div>
                     <div className="brand-text">
                         <h2>Sentry AI FR Platform</h2>                    </div>
-                    <button type="button" className="sidebar-close" title="Close sidebar" aria-label="Close sidebar"
+                    <button type="button" className="sidebar-close" title="Collapse sidebar" aria-label="Collapse sidebar"
                         aria-controls="appSidebar" aria-expanded={sidebarVisible} onClick={toggleSidebar}>
-                        <i className={`bi ${isMobile ? "bi-x-lg" : "bi-layout-sidebar"}`} />
+                        <i className={`bi ${isMobile ? "bi-x-lg" : "bi-arrow-bar-left"}`} />
                     </button>
                 </div>
 
                 <div className="sidebar-content">
-                    {NAV_SECTIONS.map(section => (
-                        <div className="nav-section" key={section.heading}>
-                            <p className="nav-heading">{section.heading}</p>
-                            {section.links.map(link => (
-                                <NavLink key={link.to} to={link.to} className="nav-link" title={collapsed ? link.label : ""}>
-                                    <i className={`bi ${link.icon}`} />
-                                    <span>{link.label}</span>
-                                </NavLink>
-                            ))}
-                        </div>
-                    ))}
+                    {NAV_SECTIONS.map(section => {
+                        const open = openSections.has(section.heading);
+                        return (
+                            <div className={`nav-section${open ? " open" : ""}`} key={section.heading}>
+                                <button type="button" className="nav-heading nav-heading-toggle" aria-expanded={open}
+                                    onClick={() => toggleSection(section.heading)}>
+                                    <span>{section.heading}</span>
+                                    <i className="bi bi-chevron-down nav-heading-caret" />
+                                </button>
+                                <div className="nav-links">
+                                    <div className="nav-links-inner">
+                                        {section.links.map(link => (
+                                            <NavLink key={link.to} to={link.to} className="nav-link" title={collapsed ? link.label : ""}
+                                                tabIndex={open || collapsed ? undefined : -1}>
+                                                <i className={`bi ${link.icon}`} />
+                                                <span>{link.label}</span>
+                                            </NavLink>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
                 </div>
 
                 {/* <div className="sidebar-footer">
@@ -201,8 +238,8 @@ export default function MainLayout() {
                         {/* Shown only while the sidebar is hidden; the close button lives in the sidebar */}
                         {!sidebarVisible && (
                             <button type="button" className="sidebar-toggle" onClick={toggleSidebar}
-                                title="Open sidebar" aria-label="Open sidebar" aria-controls="appSidebar" aria-expanded={false}>
-                                <i className={`bi ${isMobile ? "bi-list" : "bi-layout-sidebar"}`} />
+                                title="Expand sidebar" aria-label="Expand sidebar" aria-controls="appSidebar" aria-expanded={false}>
+                                <i className={`bi ${isMobile ? "bi-list" : "bi-arrow-bar-right"}`} />
                             </button>
                         )}
                         {/* <div className="breadcrumb">

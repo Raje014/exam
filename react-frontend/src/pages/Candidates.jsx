@@ -433,9 +433,9 @@ export default function Candidates() {
                                         <td>{table.start + i + 1}</td>
                                         <td className="cell-code">{c.register_number}</td>
                                         <td className="cell-strong">{c.name}</td>
-                                        <td className="candidate-exam-cell" title={exam?.exam_name || ""}>{exam?.exam_name || "-"}</td>
+                                        <td className="candidate-exam-cell"><span className="cell-ellipsis" title={exam?.exam_name || ""}>{exam?.exam_name || "-"}</span></td>
                                         <td className="candidate-venue-cell">
-                                            {venue ? venue.venue_name : <Badge color="orange">Not allocated</Badge>}
+                                            {venue ? <span className="cell-ellipsis" title={venue.venue_name}>{venue.venue_name}</span> : <Badge color="orange">Not allocated</Badge>}
                                         </td>
                                         <td>{hall ? hall.hall_no : "-"}</td>
                                         <td className="text-nowrap">{slot ? formatDate(slot.date) : "-"}</td>
@@ -577,7 +577,7 @@ export default function Candidates() {
                                     ) : (
                                         <>
                                             <dt>{label}</dt>
-                                            <dd>{value ? value : <span className="cand-no-data">No data</span>}</dd>
+                                            <dd>{value ? value : "-"}</dd>
                                         </>
                                     )}
                                 </Fragment>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCollections, useData } from "../context/DataContext";
 import { deleteItem, updateItem } from "../services/api";
@@ -6,13 +6,13 @@ import { useToast } from "../context/ToastContext";
 import useTable from "../hooks/useTable";
 import useExamSlotFilter from "../hooks/useExamSlotFilter";
 import Modal, { DeleteModal } from "../components/Modal";
-import { ActionButtons, Badge, EmptyRow, Pagination, SearchBox, SortHeader } from "../components/Table";
+import { ActionButtons, EmptyRow, Pagination, SearchBox, SortHeader } from "../components/Table";
 import { CardHeading, HeadingCount, Field, FormAlert, PageHeading, ResetButton, StatCards } from "../components/PageParts";
 import { DateSelect, ExamSlotSelect, SlotSelect } from "../components/ExamSlotSelects";
 import { findConflict } from "../utils/assignmentRules";
 import {
-    capitalize, compareValues, formatDate, formatTime, initials, plural, sameId,
-    slotSchedule, SLOT_SCHEDULE_BADGE, todayISO, weekday
+    compareValues, formatDate, formatTime, formatTimeRange, initials, plural, sameId,
+    slotSchedule, todayISO, weekday
 } from "../utils/format";
 
 const DEFAULT_SORT = { field: "slot", direction: "asc" };
@@ -33,6 +33,11 @@ function formatAssignedAt(value) {
     if (!value) return "-";
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? "-" : date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+// Venues have no separate pincode field: take the 6-digit PIN from the venue address.
+function pincodeOf(venue) {
+    return venue?.venue_address?.match(/\b\d{3}\s?\d{3}\b/)?.[0]?.replace(/\s/, "") || "";
 }
 
 function OptionSelect({ id, items, label, value, onChange, placeholder, invalid }) {
@@ -81,6 +86,7 @@ export default function InvigilatorAssignments() {
     const [formAlert, setFormAlert] = useState("");
     const [busy, setBusy] = useState(false);
     const [deleting, setDeleting] = useState(null);
+    const [viewing, setViewing] = useState(null);
     const [toggling, setToggling] = useState(null);
 
     // Join each assignment with its invigilator, slot, exam, venue and (optional) hall
@@ -273,6 +279,25 @@ export default function InvigilatorAssignments() {
         }
     };
 
+    // ---------- View ----------
+    const viewSlot = viewing?.slotObj;
+    const viewDetails = viewing ? [
+        ["section", "Invigilator"],
+        ["Invigilator ID", viewing.inv?.invigilator_id],
+        ["Name", viewing.inv?.name],
+        ["Phone Number", viewing.inv?.phone_number],
+        ["section", "Exam"],
+        ["Exam", viewing.exam ? `${viewing.exam.exam_name} (${viewing.exam.exam_code})` : ""],
+        ["Date", viewSlot ? `${formatDate(viewSlot.date)} (${weekday(viewSlot.date)})` : ""],
+        ["Session", viewSlot ? `${viewSlot.slot_name} (${formatTimeRange(viewSlot.start_time, viewSlot.end_time)})` : ""],
+        ["section", "Venue"],
+        ["Venue", viewing.venueObj ? `${viewing.venueObj.venue_name} (${viewing.venueObj.venue_code})` : ""],
+        ["Landmark", viewing.venueObj?.venue_landmark],
+        ["Venue Phone", viewing.venueObj?.venue_phone],
+        ["Pincode", pincodeOf(viewing.venueObj)],
+        ["Assigned On", viewing.assigned_at ? formatAssignedAt(viewing.assigned_at) : ""]
+    ] : [];
+
     const bannerCount = bannerInv ? assignments.filter(a => sameId(a.invigilator, bannerInv.id)).length : 0;
     const filtered = invigilatorFilter || filter.examId || venueFilter || statusFilter || table.search;
 
@@ -333,21 +358,19 @@ export default function InvigilatorAssignments() {
                                 <th>S.no</th>
                                 <SortHeader field="invigilator_id" label="Invigilator ID" table={table} />
                                 <SortHeader field="invigilator" label="Invigilator Name" table={table} />
-                                <SortHeader field="phone" label="Phone" table={table} />
                                 <SortHeader field="exam" label="Exam" table={table} />
                                 <SortHeader field="date" label="Date" table={table} />
-                                <SortHeader field="slot" label="Slot" table={table} />
+                                <SortHeader field="slot" label="Session" table={table} />
                                 <SortHeader field="venue" label="Venue" table={table} />
                                 {/* Status hidden for now
                                 <SortHeader field="is_active" label="Status" table={table} />
                                 */}
-                                <SortHeader field="assigned_at" label="Assigned On" table={table} />
                                 <th className="text-end">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             {!table.total && (
-                                <EmptyRow colSpan={10} icon="bi-diagram-3">
+                                <EmptyRow colSpan={8} icon="bi-diagram-3">
                                     {loading ? "Loading assignments..." : error ? error : filtered
                                         ? "No assignments match the current filters."
                                         : "No assignments yet. Use “New Mapping” to map invigilators to venues."}
@@ -355,45 +378,18 @@ export default function InvigilatorAssignments() {
                             )}
                             {table.pageRows.map((a, i) => {
                                 const slot = a.slotObj;
-                                const schedule = slotSchedule(slot, today);
                                 return (
                                     <tr key={a.id}>
                                         <td>{table.start + i + 1}</td>
                                         <td className="cell-code">{a.inv?.invigilator_id || "-"}</td>
                                         <td className="cell-strong">{a.inv?.name || "Unknown"}</td>
-                                        <td>{a.inv?.phone_number || "-"}</td>
                                         <td>{a.exam?.exam_name || "-"}</td>
-                                        <td className="assign-slot-cell">
-                                            {slot ? (
-                                                <>
-                                                    <div>{formatDate(slot.date)} ({weekday(slot.date)})</div>
-                                                    <small><Badge color={SLOT_SCHEDULE_BADGE[schedule]} className="assign-schedule">{capitalize(schedule)}</Badge></small>
-                                                </>
-                                            ) : "-"}
+                                        <td className="text-nowrap">{slot ? formatDate(slot.date) : "-"}</td>
+                                        <td className="text-nowrap">
+                                            {slot ? `${slot.slot_name} (${formatTimeRange(slot.start_time, slot.end_time)})` : "-"}
                                         </td>
-                                        <td className="assign-slot-cell">
-                                            {slot ? (
-                                                <>
-                                                    <div>{slot.slot_name}</div>
-                                                    <small>{formatTime(slot.start_time)} – {formatTime(slot.end_time)}</small>
-                                                </>
-                                            ) : "-"}
-                                        </td>
-                                        <td className="assign-venue-cell">
-                                            {a.venueObj?.venue_name || "-"}
-                                            <small>{a.venueObj?.venue_code || ""}{a.hallObj ? ` · Hall ${a.hallObj.hall_no}` : ""}</small>
-                                        </td>
-                                        {/* Status hidden for now
-                                        <td>
-                                            <label className="form-check form-switch assign-toggle" title={a.is_active ? "Deactivate" : "Activate"}>
-                                                <input className="form-check-input" type="checkbox" role="switch" checked={a.is_active}
-                                                    disabled={sameId(toggling, a.id)} onChange={() => toggleActive(a)} />
-                                                <span className={`assign-status ${a.is_active ? "on" : ""}`}>{a.is_active ? "Active" : "Inactive"}</span>
-                                            </label>
-                                        </td>
-                                        */}
-                                        <td>{formatAssignedAt(a.assigned_at)}</td>
-                                        <ActionButtons onEdit={() => openForm(a)} onDelete={() => setDeleting(a)} deleteTitle="Remove" />
+                                        <td>{a.venueObj?.venue_name || "-"}</td>
+                                        <ActionButtons onView={() => setViewing(a)} onEdit={() => openForm(a)} onDelete={() => setDeleting(a)} deleteTitle="Remove" />
                                     </tr>
                                 );
                             })}
@@ -403,6 +399,39 @@ export default function InvigilatorAssignments() {
 
                 <Pagination table={table} noun="assignments" />
             </div>
+
+            {/* View Assignment Modal */}
+            <Modal show={Boolean(viewing)} onClose={() => setViewing(null)}
+                title="Invigilator Details"
+                //  subtitle={viewing?.inv ? `${viewing.inv.name} · ${viewing.inv.invigilator_id}` : ""
+                footer={(
+                    <>
+                        <button type="button" className="btn btn-light" onClick={() => setViewing(null)}>Close</button>
+                        <button type="button" className="btn btn-primary" onClick={() => { const a = viewing; setViewing(null); openForm(a); }}>
+                            <i className="bi bi-pencil" /> Edit
+                        </button>
+                    </>
+                )}>
+                {viewing && (
+                    <dl className="cand-view-details">
+                        {viewDetails.map(([label, value], i) => (
+                            <Fragment key={i}>
+                                {label === "section" ? (
+                                    <>
+                                        <dt className="cand-view-section">{value}</dt>
+                                        <dd className="cand-view-section" />
+                                    </>
+                                ) : (
+                                    <>
+                                        <dt>{label}</dt>
+                                        <dd>{value ? value : "-"}</dd>
+                                    </>
+                                )}
+                            </Fragment>
+                        ))}
+                    </dl>
+                )}
+            </Modal>
 
             {/* Edit Assignment Modal */}
             <Modal show={Boolean(form)} onClose={() => setForm(null)} onSubmit={submit}

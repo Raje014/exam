@@ -210,7 +210,7 @@ export default function PushCandidates() {
                                     <tr key={r.id}>
                                         <td>{table.start + i + 1}</td>
                                         <td className="push-exam-cell">
-                                            <strong>{r.exam?.exam_name || "-"}</strong>
+                                            <strong className="cell-ellipsis" title={r.exam?.exam_name || ""}>{r.exam?.exam_name || "-"}</strong>
                                         </td>
                                         <td className="push-slot-cell">
                                             <div>{formatDate(r.slot.date)} ({weekday(r.slot.date)})</div>
@@ -358,7 +358,7 @@ export default function PushCandidates() {
                                         const missing = venueCandidates.filter(hasNoPhoto).length;
                                         return (
                                             <tr key={vid}>
-                                                <td>{venue?.venue_name || "Unknown"}<small>{venue?.venue_code || ""}</small></td>
+                                                <td><span className="cell-ellipsis" title={venue?.venue_name || ""}>{venue?.venue_name || "Unknown"}</span><small>{venue?.venue_code || ""}</small></td>
                                                 <td>{venueCandidates.length}</td>
                                                 <td>{staff || <Badge color="orange">None</Badge>}</td>
                                                 <td>{missing ? <Badge color="orange">{missing}</Badge> : "0"}</td>

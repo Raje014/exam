@@ -407,3 +407,15 @@ a.inv-map-count:hover {
     .map-picker-tools { flex-direction: column; align-items: stretch; }
     .map-picker-note { display: none; }
 }
+
+/* Invigilator list: S.no and Actions stay narrow, the data columns share the rest */
+.inv-list-table th:first-child,
+.inv-list-table td:first-child {
+    width: 70px;
+}
+
+.inv-list-table th:last-child,
+.inv-list-table td:last-child {
+    width: 1%;
+    white-space: nowrap;
+}

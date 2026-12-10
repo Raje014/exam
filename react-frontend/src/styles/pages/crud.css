@@ -9,6 +9,35 @@
     margin-bottom: 15px;
 }
 
+.crud-page-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.page-back-btn {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #dde3ec;
+    border-radius: 9px;
+    background: #fff;
+    color: #475467;
+    font-size: 15px;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+}
+
+.page-back-btn:hover {
+    background: #edf5ff;
+    border-color: #c7d7f5;
+    color: #1579f6;
+}
+
 .crud-page-heading h2 {
     font-size: 20px;
     font-weight: 700;
@@ -1012,3 +1041,12 @@
 .heading-count strong { color: #1f2a44; font-weight: 700; }
 
 .crud-header-actions .btn { height: 40px; display: inline-flex; align-items: center; gap: 6px; }
+
+/* Long exam / venue names in tables: one line ending in "...", full name on hover (title) */
+.cell-ellipsis {
+    display: block;
+    max-width: 200px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}

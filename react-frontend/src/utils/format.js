@@ -25,14 +25,10 @@ export function formatTime(value) {
     return date.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
 }
 
-// "06:00 – 07:30 pm"; the am/pm is written once when both ends share it ("11:00 am – 01:00 pm" otherwise).
+// "07:30 pm – 09:00 pm": am/pm is shown on both ends.
 export function formatTimeRange(start, end) {
     if (!start || !end) return formatTime(start || end);
-    const a = formatTime(start).toLowerCase();
-    const b = formatTime(end).toLowerCase();
-    const [aTime, aMer] = a.split(" ");
-    const [, bMer] = b.split(" ");
-    return aMer && aMer === bMer ? `${aTime} – ${b}` : `${a} – ${b}`;
+    return `${formatTime(start).toLowerCase()} – ${formatTime(end).toLowerCase()}`;
 }
 
 export function formatDateTime(value) {

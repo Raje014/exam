@@ -251,7 +251,6 @@
 
 .dashboard-panel {
     height: 100%;
-    min-height: 370px;
     background: #fff;
     border: 1px solid #e8ebf1;
     border-radius: 12px;
@@ -309,7 +308,7 @@
 
 .attendance-table thead th {
     background: #fafbfc;
-    color: #8993a3;
+    color: rgb(91, 86, 86);
     font-size: 9px;
     font-weight: 700;
     letter-spacing: .35px;
@@ -433,7 +432,7 @@
 ========================================= */
 
 .current-exam-panel {
-    padding-bottom: 10px;
+    padding-bottom: 0;
 }
 
 .current-exam-header-icon {
@@ -762,36 +761,16 @@
     overflow-wrap: anywhere;
 }
 
-/* Column widths */
+/* Column widths: S.no stays small, the other six columns share the rest equally */
 
-.attendance-table th:nth-child(1),
-.attendance-table td:nth-child(1) {
-    width: 19%;
+.attendance-table th,
+.attendance-table td {
+    width: 15.5%;
 }
 
-.attendance-table th:nth-child(2),
-.attendance-table td:nth-child(2) {
-    width: 19%;
-}
-
-.attendance-table th:nth-child(3),
-.attendance-table td:nth-child(3) {
-    width: 12%;
-}
-
-.attendance-table th:nth-child(4),
-.attendance-table td:nth-child(4) {
-    width: 16%;
-}
-
-.attendance-table th:nth-child(5),
-.attendance-table td:nth-child(5) {
-    width: 17%;
-}
-
-.attendance-table th:nth-child(6),
-.attendance-table td:nth-child(6) {
-    width: 17%;
+.attendance-table th:first-child,
+.attendance-table td:first-child {
+    width: 7%;
 }
 
 .attendance-table .candidate-cell {
@@ -1102,3 +1081,203 @@
 .donut-people li small { display: block; font-size: 10px; color: #8a94a6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .donut-people li time { font-size: 10px; color: #208957; font-weight: 600; }
 .donut-people > small { font-size: 11px; color: #8a94a6; }
+
+/* Attendance overview: names share one width; long ones end in "..." and show in full on hover */
+.attendance-table .cell-ellipsis {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* Current Exam card: compact so it matches the Attendance Overview card's height */
+.current-exam-panel .current-exam-content {
+    padding: 14px 16px;
+}
+
+.current-exam-panel .current-exam-title {
+    font-size: 13px !important;
+    line-height: 1.35;
+    font-weight: 700 !important;
+    text-transform: none;
+}
+
+.current-exam-panel .exam-status-row {
+    margin-top: 8px;
+    margin-bottom: 12px;
+}
+
+.current-exam-panel .exam-status-date {
+    font-size: 10px;
+}
+
+.current-exam-panel .session-list {
+    margin: 10px 0 12px;
+}
+
+.current-exam-panel .exam-metrics {
+    gap: 8px;
+}
+
+.current-exam-panel .exam-metric {
+    padding: 8px;
+}
+
+.current-exam-panel .metric-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+}
+
+.current-exam-panel .exam-metric h4 {
+    font-size: 14px;
+}
+
+/* Attendance Overview and Current Exam: same height, sized by their content (5 records).
+   Whichever card is shorter spreads its content to fill, so neither has a blank strip at the bottom. */
+@media (min-width: 1200px) {
+    .attendance-panel,
+    .current-exam-panel {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .attendance-panel .table-responsive {
+        flex: 1;
+    }
+
+    .attendance-panel .attendance-table {
+        height: 100%;
+    }
+
+    .current-exam-panel .current-exam-content {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .current-exam-panel .exam-metrics {
+        margin-top: auto;
+    }
+}
+
+/* =========================================
+   COMPACT DASHBOARD (tablet and up): smaller fonts, tighter cards
+========================================= */
+@media (min-width: 768px) {
+    .dashboard-page .dashboard-header {
+        margin-bottom: 16px;
+    }
+
+    .dashboard-page .dashboard-header h4 {
+        font-size: 18px;
+        margin-bottom: 3px;
+    }
+
+    .dashboard-page .dashboard-header p,
+    .dashboard-page .dashboard-date {
+        font-size: 11px;
+    }
+
+    .dashboard-page .dashboard-date {
+        padding: 7px 12px;
+    }
+
+    /* Stat cards */
+    .dashboard-page .dashboard-stats {
+        --bs-gutter-x: 0.85rem;
+        --bs-gutter-y: 0.85rem;
+        margin-bottom: 18px;
+    }
+
+    .dashboard-page .dashboard-stat-card {
+        padding: 13px 15px;
+    }
+
+    .dashboard-page .stat-top > span {
+        font-size: 11px;
+    }
+
+    .dashboard-page .stat-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        font-size: 14px;
+    }
+
+    .dashboard-page .dashboard-stat-card h3 {
+        font-size: 21px;
+        margin: 6px 0 2px;
+    }
+
+    .dashboard-page .dashboard-stat-card p {
+        font-size: 10px;
+    }
+
+    /* Quick actions */
+    .dashboard-page .dashboard-section-heading {
+        margin-bottom: 9px;
+    }
+
+    .dashboard-page .dashboard-section-heading h5 {
+        font-size: 13px;
+        margin-bottom: 2px;
+    }
+
+    .dashboard-page .dashboard-section-heading p {
+        font-size: 10px;
+    }
+
+    .dashboard-page .dashboard-quick-actions {
+        --bs-gutter-x: 0.85rem;
+        --bs-gutter-y: 0.85rem;
+        margin-bottom: 18px;
+    }
+
+    .dashboard-page .quick-action-card {
+        min-height: 0;
+        gap: 10px;
+        padding: 10px 12px;
+    }
+
+    .dashboard-page .quick-action-content h6 {
+        font-size: 11.5px;
+        margin-bottom: 2px;
+    }
+
+    .dashboard-page .quick-action-content p {
+        font-size: 9.5px;
+    }
+
+    /* Attendance Overview / Current Exam */
+    .dashboard-page .dashboard-main-section {
+        --bs-gutter-x: 0.85rem;
+        --bs-gutter-y: 0.85rem;
+        margin-bottom: 16px;
+    }
+
+    .dashboard-page .panel-header {
+        min-height: 0;
+        padding: 12px 16px;
+    }
+
+    .dashboard-page .panel-header h5 {
+        font-size: 13px;
+        margin-bottom: 2px;
+    }
+
+    .dashboard-page .current-exam-header-icon {
+        width: 30px;
+        height: 30px;
+        font-size: 14px;
+    }
+
+    .dashboard-page .attendance-table thead th {
+        padding: 10px 8px;
+    }
+
+    .dashboard-page .attendance-table tbody td {
+        padding: 10px 8px;
+    }
+}

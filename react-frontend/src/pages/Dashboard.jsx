@@ -2,10 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useCollections, useData } from "../context/DataContext";
-import BulkUploadModal from "../components/BulkUploadModal";
 import { apiRequest } from "../services/api";
-import { candidateBulkProps, invigilatorBulkProps } from "../utils/bulkConfigs";
-import { formatDate, formatTime, sameId, todayISO } from "../utils/format";
+import { formatDate, formatTimeRange, sameId, todayISO } from "../utils/format";
 
 /*
  * React version of frontend/templates/dashboard.html. The numbers are the ones
@@ -19,10 +17,9 @@ const STATS = [
     { key: "candidates", label: "Candidates", icon: "bi-person-vcard", color: "orange", note: "Total candidates" }
 ];
 
-// `bulk` opens a bulk upload modal right here; `to` links to a page.
 const QUICK_ACTIONS = [
-    { bulk: "invigilators", icon: "bi-people", color: "purple", title: "Bulk Upload Invigilators", text: "Import multiple invigilators using Excel" },
-    { bulk: "candidates", icon: "bi-file-earmark-spreadsheet", color: "green", title: "Bulk Upload Candidates", text: "Import candidates and their allocations" },
+    { to: "/invigilators", icon: "bi-people", color: "purple", title: "Invigilators", text: "Add and manage invigilators" },
+    { to: "/candidates", icon: "bi-person-vcard", color: "green", title: "Candidates", text: "Add and manage candidates" },
     { to: "/invigilator-assignments", icon: "bi-diagram-3", color: "blue", title: "Assign Invigilators", text: "Allocate venues, slots and halls" },
     { to: "/push-candidates", icon: "bi-send", color: "orange", title: "Push Candidates", text: "Release candidates for attendance" }
 ];
@@ -162,7 +159,6 @@ export default function Dashboard() {
     const data = useData();
     const { loading, error, reload } = useCollections(["exams", "slots", "venues", "invigilators", "candidates",
         "assignments", "allocations", "releases", "attendance"]);
-    const [bulkOpen, setBulkOpen] = useState("");   // "", "invigilators" or "candidates"
     const today = todayISO();
 
     // Refresh every 30s so the card moves on to the next slot once the
@@ -236,7 +232,7 @@ export default function Dashboard() {
 
     const recentAttendance = [...data.attendance]
         .sort((a, b) => String(b.verified_at).localeCompare(String(a.verified_at)) || b.id - a.id)
-        .slice(0, 4);
+        .slice(0, 5);
 
     // Who has / hasn't pressed Completed for the slot on the card (names for the donut).
     const shownSlotId = summary?.session && summary.session.state !== "upcoming" ? summary.session.slot.id : null;
@@ -311,12 +307,7 @@ export default function Dashboard() {
                     );
                     return (
                         <div className="col-12 col-sm-6 col-xl-3" key={a.title}>
-                            {a.bulk ? (
-                                <a href="#" className="quick-action-card" role="button"
-                                    onClick={e => { e.preventDefault(); setBulkOpen(a.bulk); }}>{body}</a>
-                            ) : (
-                                <Link to={a.to} className="quick-action-card">{body}</Link>
-                            )}
+                            <Link to={a.to} className="quick-action-card">{body}</Link>
                         </div>
                     );
                 })}
@@ -338,39 +329,35 @@ export default function Dashboard() {
                             <table className="table attendance-table align-middle mb-0">
                                 <thead>
                                     <tr>
+                                        <th>S.no</th>
                                         <th>Register No.</th>
                                         <th>Candidate</th>
-                                        <th>Exam / Session</th>
-                                        <th>Venue / Hall</th>
+                                        <th>Exam</th>
+                                        <th>Venue</th>
                                         <th>Attendance</th>
                                         <th>Face Match</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {recentAttendance.length ? recentAttendance.map(r => (
+                                    {recentAttendance.length ? recentAttendance.map((r, i) => (
                                         <tr key={r.id}>
+                                            <td>{i + 1}</td>
                                             <td>{r.register_number}</td>
-                                            <td><div className="candidate-cell"><span>{r.candidate_name}</span></div></td>
-                                            <td>
-                                                {r.exam_name || "-"}
-                                                <small className="cell-sub">{r.session}</small>
-                                            </td>
-                                            <td>
-                                                {r.venue_name}
-                                                <small className="cell-sub">Hall {r.hall_no}</small>
-                                            </td>
+                                            <td><span className="cell-ellipsis" title={r.candidate_name || ""}>{r.candidate_name || "-"}</span></td>
+                                            <td><span className="cell-ellipsis" title={r.exam_name || ""}>{r.exam_name || "-"}</span></td>
+                                            <td><span className="cell-ellipsis" title={r.venue_name || ""}>{r.venue_name || "-"}</span></td>
                                             <td><StatusPill status={r.attendance_status} /></td>
                                             <td><MatchPill status={r.match_status} /></td>
                                         </tr>
                                     )) : (
                                         <tr>
-                                            <td colSpan="6">
+                                            <td colSpan="7">
                                                 <div className="dashboard-empty">
                                                     <i className="bi bi-clipboard-check" />
                                                     {loading ? <p>Loading...</p> : error ? <p>{error}</p> : (
                                                         <>
                                                             <p>No attendance records available yet.</p>
-                                                            <span>Attendance records will appear after mobile synchronization.</span>
+                                                            {/* <span>Attendance records will appear after mobile synchronization.</span> */}
                                                         </>
                                                     )}
                                                 </div>
@@ -428,10 +415,9 @@ export default function Dashboard() {
                                                 <div className="session-top">
                                                     <div>
                                                         <strong>
-                                                            {item.slot.session}
+                                                            {item.slot.session} ({formatTimeRange(item.slot.start_time, item.slot.end_time)})
                                                             {item.count > 1 && <em className="session-index"> · Slot {item.index} of {item.count}</em>}
                                                         </strong>
-                                                        <span>{formatTime(item.slot.start_time)} – {formatTime(item.slot.end_time)}</span>
                                                     </div>
                                                 </div>
                                                 <div className="session-progress">
@@ -483,11 +469,6 @@ export default function Dashboard() {
                     </div>
                 </div>
             </div>
-
-            <BulkUploadModal show={bulkOpen === "invigilators"} onClose={() => setBulkOpen("")}
-                {...invigilatorBulkProps({ exams: data.exams, invigilators: data.invigilators, onComplete: reload })} />
-            <BulkUploadModal show={bulkOpen === "candidates"} onClose={() => setBulkOpen("")}
-                {...candidateBulkProps({ exams: data.exams, candidates: data.candidates, onComplete: reload })} />
         </div>
     );
 }
